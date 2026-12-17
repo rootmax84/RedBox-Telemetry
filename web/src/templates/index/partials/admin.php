@@ -63,6 +63,7 @@ if ($r->num_rows > 0) {
 
         // Sessions used / limit
         $sessionsDisplay = "-";
+        $session_count = 0;
         $sessionsStyle   = "";
         if (!$isAdmin) {
             $session_count = $session_stats[$uid]['count'] ?? 0;
@@ -85,10 +86,12 @@ if ($r->num_rows > 0) {
         }
 
         $lastActivity = "-";
+        $lastActivityTimestamp = 0;
         if (!$isAdmin) {
             $stats = $session_stats[$uid] ?? null;
             if ($stats && $stats['last'] > 0) {
                 $seconds = intval($stats['last'] / 1000);
+                $lastActivityTimestamp = $seconds;
                 $timeFormat = $admin_timeformat_12 ? "Y-m-d h:i:sa" : "Y-m-d H:i:s";
                 $lastActivity = date($timeFormat, $seconds);
             }
@@ -126,9 +129,9 @@ if ($r->num_rows > 0) {
         }
         echo $usernameDisplay;
         echo "</td>";
-        echo "<td{$sessionsStyle}>" . $sessionsDisplay . "</td>";
-        echo "<td>" . $lastActivity . "</td>";
-        echo "<td>" . $lastAttempt . "</td>";
+        echo '<td data-sort="' . (int)$session_count . '"' . $sessionsStyle . '>' . $sessionsDisplay . '</td>';
+        echo '<td data-sort="' . (int)$lastActivityTimestamp . '">' . $lastActivity . '</td>';
+        echo '<td data-sort="' . (int)strtotime($row['last_attempt'] ?? '') . '">' . $lastAttempt . '</td>';
         echo "</tr>";
     }
 }

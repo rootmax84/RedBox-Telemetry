@@ -30,7 +30,12 @@ function confirmMcp(event, key) {
         },
         onReject: () => {
             delete form.dataset.mcpConfirmationPending;
+        },
+        onDismiss: () => {
+            delete form.dataset.mcpConfirmationPending;
         }
+    }).then(result => {
+        if (result !== true) delete form.dataset.mcpConfirmationPending;
     }).catch(error => {
         delete form.dataset.mcpConfirmationPending;
         console.error('MCP confirmation failed', error);

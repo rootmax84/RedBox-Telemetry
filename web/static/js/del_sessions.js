@@ -1,7 +1,7 @@
 $(document).ready(() => {
     $("#del-btn").on("click", (e) => {
         e.preventDefault();
-        let isChecked = $("input[type=checkbox]").is(":checked");
+        let isChecked = $("#formdel tbody input[type=checkbox]").is(":checked");
         if (!isChecked) {
             noSel();
         } else {
@@ -55,25 +55,26 @@ function delSessions() {
             .then(r => {
                 const ct = r.headers.get('content-type') || '';
                 if (ct.includes('application/json')) {
-                    return r.json().then(j => ({ json: j }));
+                    return r.json().then(j => ({ json: j, ok: r.ok }));
                 }
-                return r.text().then(t => ({ text: t }));
+                return r.text().then(t => ({ text: t, ok: r.ok }));
             })
             .then(result => {
                 if (result.json) {
                     const data = result.json;
                     if (data.reload) { location.href = '/logout'; return; }
 
-                    if (data.status === 'accepted' && data.task_id) {
+                    if (result.ok && data.status === 'accepted' && data.task_id) {
                         $("#wait_layout").hide();
                         pollHeavyTask(data.task_id, {
                             taskType: 'delete_sessions',
+                            onFail: () => { delSubmitInFlight = false; $btn.prop('disabled', false); },
                             onDone: () => location.reload(),
                         });
                         return;
                     }
 
-                    if (data.status === 'done') {
+                    if (result.ok && data.status === 'done') {
                         location.reload();
                         return;
                     }
@@ -84,7 +85,9 @@ function delSessions() {
                     return;
                 }
 
-                location.reload();
+                delSubmitInFlight = false;
+                $btn.prop("disabled", false);
+                serverError(result.text || 'Unknown response');
             })
             .catch(err => {
                 delSubmitInFlight = false;

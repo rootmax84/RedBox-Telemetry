@@ -76,6 +76,12 @@ if (!empty($mergesession) && !empty($mergesess1)) {
     )->fetch_assoc();
 
     if (!$profileResult) {
+        if ($is_ajax) {
+            http_response_code(400);
+            header('Content-Type: application/json');
+            echo json_encode(['status' => 'failed', 'error' => 'Target session not found']);
+            exit;
+        }
         header('Location: /');
         exit;
     }
@@ -103,6 +109,12 @@ if (!empty($mergesession) && !empty($mergesess1)) {
     $stmt->close();
 
     if (!$mergerow || $mergerow['time'] === null) {
+        if ($is_ajax) {
+            http_response_code(400);
+            header('Content-Type: application/json');
+            echo json_encode(['status' => 'failed', 'error' => 'Session not found']);
+            exit;
+        }
         header('Location: /');
         exit;
     }
@@ -114,6 +126,12 @@ if (!empty($mergesession) && !empty($mergesess1)) {
 
     /* ── 2b. Защита от слишком большого мержа ── */
     if (!empty($merge_max) && (int)$newsessionsize > (int)$merge_max) {
+        if ($is_ajax) {
+            http_response_code(400);
+            header('Content-Type: application/json');
+            echo json_encode(['status' => 'failed', 'error' => 'Merge result exceeds datapoint limit']);
+            exit;
+        }
         header('Location: /');
         exit;
     }
@@ -129,10 +147,11 @@ if (!empty($mergesession) && !empty($mergesess1)) {
                     favorite = ?, description = ?, ip = ?
               WHERE user_id = ? AND session = ?"
         );
+        $merge_uid = current_user_id();
         $stmt->bind_param('iiissssii',
             $newtimestart, $newtimeend, $newsessionsize,
             $profileName, $profileFavorite, $profileDesc, $profileIp,
-            current_user_id(), $newsession
+            $merge_uid, $newsession
         );
         $stmt->execute();
         $stmt->close();
@@ -142,12 +161,12 @@ if (!empty($mergesession) && !empty($mergesess1)) {
             if ($sid == $newsession) continue;
 
             $updDataStmt = $db->prepare("UPDATE logs SET session = ? WHERE user_id = ? AND session = ?");
-            $updDataStmt->bind_param('iii', $newsession, current_user_id(), $sid);
+            $updDataStmt->bind_param('iii', $newsession, $merge_uid, $sid);
             $updDataStmt->execute();
             $updDataStmt->close();
 
             $delStmt = $db->prepare("DELETE FROM sessions WHERE user_id = ? AND session = ?");
-            $delStmt->bind_param('ii', current_user_id(), $sid);
+            $delStmt->bind_param('ii', $merge_uid, $sid);
             $delStmt->execute();
             $delStmt->close();
         }
@@ -173,6 +192,18 @@ if (!empty($mergesession) && !empty($mergesess1)) {
     exit;
 
 } elseif (isset($mergesession) && !empty($mergesession)) {
+    // The target may be on another page; obtain it independently of pagination.
+    $merge_target = $db->execute_query(
+        "SELECT time, sessionsize FROM sessions WHERE user_id = ? AND session = ?",
+        [current_user_id(), $mergesession]
+    )->fetch_assoc();
+    if (!$merge_target) {
+        header('Location: /');
+        exit;
+    }
+    $target_timestamp = intdiv((int)$merge_target['time'], 1000);
+    $target_date = $translations[$lang]['month.' . strtolower(date('M', $target_timestamp))]
+        . ' ' . date(($_COOKIE['timeformat'] ?? '24') === '12' ? 'd, Y h:ia' : 'd, Y H:i', $target_timestamp);
     include_once __DIR__ . '/src/head.php';
 ?>
     <body>
@@ -317,7 +348,7 @@ if (!empty($mergesession) && !empty($mergesess1)) {
                                 echo escapeHtml($translated_month . ' ' . $date);
                                 ?>
                             </td>
-                            <td id="length:<?php echo escapeHtml($x['session']); ?>">
+                            <td id="length:<?php echo escapeHtml($x['session']); ?>" data-duration="<?php echo max(0, (int)$x["timeend"] - (int)$x["time"]); ?>">
                                 <?php
                                 echo formatDuration((int)$x["time"], (int)$x["timeend"], $lang);
                                 ?>
@@ -378,7 +409,9 @@ if (!empty($mergesession) && !empty($mergesess1)) {
     </div>
     <script>
     window.MERGE_CONFIG = <?php echo json_encode([
-        'mergesession' => (int)$mergesession,
+        'mergesession' => (string)$mergesession,
+        'targetDate'   => $target_date,
+        'targetSize'   => (int)$merge_target['sessionsize'],
         'mergeMax'     => isset($merge_max) ? (int)$merge_max : 50000,
         'noSessions'   => !$number_of_result,
     ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;

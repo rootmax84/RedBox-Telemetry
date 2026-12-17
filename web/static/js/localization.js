@@ -28,6 +28,10 @@ class Localization {
             if (translations) {
                 this.translations = translations;
                 this.updateContent();
+                // Refresh older caches after the UX update, while retaining offline translations.
+                if (['menu.label', 'import.incomplete'].some(key => !translations[key])) {
+                    await this.fetchAndCacheTranslations();
+                }
             } else {
                 await this.fetchAndCacheTranslations();
             }
@@ -125,6 +129,7 @@ class Localization {
         });
         l10n_loaded = true;
         if (typeof window.syncGpsFilterControl === 'function') window.syncGpsFilterControl();
+        document.dispatchEvent(new CustomEvent('l10n:loaded', { detail: this.translations }));
     }
 
     clearCache() {

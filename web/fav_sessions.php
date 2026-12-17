@@ -152,7 +152,7 @@ include_once __DIR__ . '/src/head.php';
                                 echo escapeHtml($session_id_str);
                             ?>
                         </td>
-                        <td>
+                        <td data-duration="<?php echo max(0, (int)$keycol['timeend'] - (int)$keycol['time']); ?>">
                             <?php
                                 echo formatDuration((int)$keycol['time'], (int)$keycol['timeend'], $lang);
                             ?>

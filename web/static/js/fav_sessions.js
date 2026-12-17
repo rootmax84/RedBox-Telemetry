@@ -130,8 +130,8 @@ function sortFavorites() {
             const valueB = getFavCellValue(b, columnIndex);
 
             if (columnIndex === 1) {
-                const timeA = valueA.split(':').reduce((acc, time) => (60 * acc) + +time, 0);
-                const timeB = valueB.split(':').reduce((acc, time) => (60 * acc) + +time, 0);
+                const timeA = Number($(a).children('td').eq(1).attr('data-duration'));
+                const timeB = Number($(b).children('td').eq(1).attr('data-duration'));
                 return timeA - timeB;
             }
             else if (columnIndex === 2 || columnIndex === 3) {
@@ -142,7 +142,8 @@ function sortFavorites() {
         });
 
         if (!isAscending) rows.reverse();
-        table.find("tbody").empty().append(rows);
+        table.find("tbody tr").detach();
+        table.find("tbody").append(rows);
     });
 
     function getFavCellValue(row, index) {

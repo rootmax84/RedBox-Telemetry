@@ -10,6 +10,8 @@ if (empty($_POST)) {
     die("Invalid Requests");
 }
 
+$delete_ajax = isset($_POST['delete']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'xmlhttprequest';
+if ($delete_ajax) header('Content-Type: application/json');
 $db->begin_transaction();
 
 try {
@@ -49,10 +51,13 @@ try {
   }
 
     $db->commit();
-    echo $translations[current_lang()]['dialog.pid.update'];
+    $message = $translations[current_lang()]['dialog.pid.update'];
+    echo $delete_ajax ? json_encode(['status' => 'done', 'message' => $message]) : $message;
 } catch (Exception $e) {
     $db->rollback();
-    echo "Error: " . $e->getMessage();
+    http_response_code(500);
+    $message = "Error: " . $e->getMessage();
+    echo $delete_ajax ? json_encode(['status' => 'failed', 'error' => $message]) : $message;
 }
 cache_flush();
 $db->close();

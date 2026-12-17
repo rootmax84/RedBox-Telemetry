@@ -7,12 +7,8 @@
 let data = REMOTE_CONFIG.dataStr
     ? JSON.parse('[' + REMOTE_CONFIG.dataStr + ']')
     : [];
-let stor_data = JSON.parse(localStorage.getItem("data") || "[]");
-
-if (JSON.stringify(data) !== JSON.stringify(stor_data)) {
-    localStorage.setItem("data", JSON.stringify(data));
-    stor_data = JSON.parse(JSON.stringify(data));
-}
+// The page's server-provided bytes are authoritative; optional browser cache is
+// refreshed only by the confirmed-state logic in remote.js.
 
 // Shared viewers have no device API token; only owner pages receive it.
 const token = REMOTE_CONFIG.hasUid ? undefined : REMOTE_CONFIG.token;

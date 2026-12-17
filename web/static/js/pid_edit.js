@@ -37,6 +37,7 @@ function submitForm(form) {
             location.href = '/logout';
             return null;
         }
+        if (!response.ok) return response.text().then(message => { throw new Error(message || `HTTP ${response.status}`); });
         return response.text();
     })
     .then(responseText => {
@@ -50,6 +51,7 @@ function submitForm(form) {
     })
     .catch(error => {
         console.error('Error:', error);
+        serverError(error.message);
         if (submitBtn) {
             setTimeout(() => {
                 submitBtn.disabled = false;
@@ -88,17 +90,24 @@ function deletePID(pid) {
         message: `${localization.key['dialog.pid.delete']} ${pid}?`,
         onResolve: function() {
             $("#wait_layout").show();
-            const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
             const formData = new FormData();
             formData.append('delete', pid);
             formData.append('csrf_token', csrfToken);
 
-            fetch('/pids/commit', { method: 'POST', body: formData })
-                .then(response => response.text())
-                .then(text => {
+            fetch('/pids/commit', { method: 'POST', body: formData, headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                .then(async response => {
+                    const ct = response.headers.get('content-type') || '';
+                    const result = ct.includes('application/json') ? await response.json() : { message: await response.text() };
+                    if (result.reload) { location.href = '/logout'; return; }
+                    const legacySuccess = result.message && result.message === localization.key['dialog.pid.update'];
+                    if (!response.ok || (result.status !== 'done' && !legacySuccess)) {
+                        throw new Error(result.error || (ct.includes('text/html') ? `HTTP ${response.status}` : result.message) || `HTTP ${response.status}`);
+                    }
                     $("#wait_layout").hide();
-                    xhrResponse(text);
-                    document.querySelector(`tr[data-pid="${pid}"]`)?.remove();
+                    const row = [...document.querySelectorAll('tr[data-pid]')].find(el => el.dataset.pid === String(pid));
+                    if (row) row.remove();
+                    xhrResponse(result.message);
                 })
                 .catch(error => serverError(error.message));
         }

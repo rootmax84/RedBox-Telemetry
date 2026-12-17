@@ -248,9 +248,11 @@ try {
             $userqry = $db->execute_query("SELECT id, token FROM users WHERE user=?", [$login]);
 
             if (!$userqry->num_rows || mb_strlen($login) < 1) {
+                http_response_code(404);
                 die($translations[current_lang()]['admin.user.not.found'].$login);
             }
             if ($login == $admin) {
+                http_response_code(400);
                 die($translations[current_lang()]['admin.del.admin']);
             }
 
@@ -322,6 +324,11 @@ try {
             $user_id         = $saved_user_id;
 
             $response = $translations[current_lang()]['admin.del.ok'].$login;
+            if (strtolower($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'xmlhttprequest') {
+                header('Content-Type: application/json');
+                echo json_encode(['status' => 'done', 'message' => $response, 'username' => $login]);
+                exit;
+            }
         }
         /* ── Truncate user data ── */
         elseif (isset($_POST['trunc_login'])) {
@@ -330,9 +337,11 @@ try {
             $userqry = $db->execute_query("SELECT id, token FROM users WHERE user=?", [$login]);
 
             if (!$userqry->num_rows || mb_strlen($login) < 1) {
+                http_response_code(404);
                 die($translations[current_lang()]['admin.user.not.found'].$login);
             }
             if ($login == $admin) {
+                http_response_code(400);
                 die($translations[current_lang()]['admin.trunc.admin']);
             }
 
@@ -406,6 +415,11 @@ try {
             $user_id         = $saved_user_id;
 
             $response = $translations[current_lang()]['admin.trunc'].$login;
+            if (strtolower($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'xmlhttprequest') {
+                header('Content-Type: application/json');
+                echo json_encode(['status' => 'done', 'message' => $response, 'username' => $login]);
+                exit;
+            }
         }
         /* ── Invalid admin request ── */
         else {
@@ -428,5 +442,6 @@ try {
     }
 
 } catch (Exception $e) {
+    http_response_code(500);
     die($e->getMessage());
 }

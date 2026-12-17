@@ -207,3 +207,56 @@ window.addEventListener('load', function () {
         document.documentElement.classList.remove('choices-pending');
     }, 300);
 });
+
+// Accessible keyboard controls for the existing checkbox-driven menus.
+document.addEventListener('DOMContentLoaded', () => {
+    for (const container of document.querySelectorAll('.menu-container')) {
+        const toggle = container.querySelector('.menu-toggle');
+        const button = container.querySelector('.menu-button');
+        const menu = container.querySelector('.menu-list');
+        if (!toggle || !button || !menu) continue;
+        button.tabIndex = 0;
+        button.setAttribute('role', 'button');
+        menu.id ||= `${toggle.id}-items`;
+        button.setAttribute('aria-controls', menu.id);
+        button.setAttribute('aria-haspopup', 'menu');
+        button.setAttribute('aria-label', (localization?.key || {})['menu.label'] || 'Menu');
+        document.addEventListener('l10n:loaded', event => button.setAttribute('aria-label', event.detail?.['menu.label'] || 'Menu'));
+        const items = () => [...menu.querySelectorAll('button:not(:disabled), a[href]')];
+        function sync() {
+            button.setAttribute('aria-expanded', String(toggle.checked));
+            for (const item of items()) item.tabIndex = toggle.checked ? 0 : -1;
+        }
+        function open(value, focus = false) {
+            toggle.checked = value;
+            sync();
+            if (focus) (value ? items()[0] || button : button).focus();
+        }
+        toggle.addEventListener('change', sync);
+        button.addEventListener('keydown', event => {
+            if (!['Enter', ' ', 'ArrowDown', 'Escape'].includes(event.key)) return;
+            event.preventDefault();
+            if (event.key === 'Escape') open(false, true);
+            else open(event.key === 'ArrowDown' || !toggle.checked, true);
+        });
+        menu.addEventListener('keydown', event => {
+            const available = items();
+            if (event.key === 'Escape') { event.preventDefault(); open(false, true); return; }
+            const index = available.indexOf(document.activeElement);
+            let next;
+            if (event.key === 'ArrowDown') next = (index + 1) % available.length;
+            else if (event.key === 'ArrowUp') next = (index - 1 + available.length) % available.length;
+            else if (event.key === 'Home') next = 0;
+            else if (event.key === 'End') next = available.length - 1;
+            else return;
+            event.preventDefault();
+            available[next]?.focus();
+        });
+        // Programmatic closure (Escape or redDialog.make) also synchronizes aria/tab order.
+        container.addEventListener('redbox:menu-sync', sync);
+        container.addEventListener('focusout', event => {
+            if (toggle.checked && event.relatedTarget && !container.contains(event.relatedTarget)) open(false);
+        });
+        sync();
+    }
+});

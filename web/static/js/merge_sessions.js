@@ -7,31 +7,17 @@ $(document).ready(() => {
         if (btn) btn.disabled = true;
     }
 
-    let total = 0;
     let mergeSubmitInFlight = false;
 
-    updateTotalDatapoints();
-
-    $(".session-checkbox").on("change", function () {
-        updateTotalDatapoints();
-    });
-
-    function updateTotalDatapoints() {
-        let sum = 0;
-        $(".session-checkbox:checked").each(function () {
-            sum += parseInt($(this).data("sessionsize"));
-            total = sum;
-        });
+    function selectedSessions() {
+        return Array.from(document.querySelectorAll('.session-checkbox:checked:not(:disabled)'));
     }
 
     $("#merge-btn").on("click", (e) => {
         e.preventDefault();
-        const checkedCount = $('input[type="checkbox"]:checked').length;
-        if (checkedCount > 1) {
-            mergeSession();
-        } else {
-            noSel();
-        }
+        const selected = selectedSessions();
+        if (selected.length) mergeSession(selected);
+        else noSel();
     });
 
     sortMergeDel();
@@ -46,26 +32,13 @@ $(document).ready(() => {
         redDialog.make(dialogOpt);
     }
 
-    function mergeSession() {
-        const mergedSession = document.querySelector('input[type="checkbox"].session-checkbox[disabled]');
-        let msDate = "";
-        if (mergedSession) {
-            const checkboxCell = mergedSession.closest('td');
-            const nextCell = checkboxCell.nextElementSibling;
-            if (nextCell) {
-                msDate = nextCell.textContent.trim();
-            } else {
-                msDate = MERGE_CONFIG.mergesession;
-            }
-        }
-
-        if (!msDate.length) {
-            serverError();
-            return;
-        }
-
-        let maximum = MERGE_CONFIG.mergeMax;
-        let oversize = total > maximum;
+    function mergeSession(selected) {
+        const msDate = MERGE_CONFIG.targetDate || String(MERGE_CONFIG.mergesession || '');
+        if (!msDate.length) { serverError(); return; }
+        const total = Number(MERGE_CONFIG.targetSize || 0) + selected.reduce((sum, checkbox) =>
+            sum + Number(checkbox.dataset.sessionsize || 0), 0);
+        const maximum = Number(MERGE_CONFIG.mergeMax);
+        const oversize = maximum > 0 && total > maximum;
         let dialogOpt = {
             title: oversize ? localization.key['dialog.merge.big.title'] : localization.key['dialog.confirm'],
             message: oversize
@@ -93,14 +66,14 @@ $(document).ready(() => {
                 form.querySelectorAll('input').forEach(inp => {
                     if (!inp.name) return;
                     if (inp.type === 'checkbox') {
-                        if (inp.checked) fd.append(inp.name, '1');
+                        if (selected.includes(inp)) fd.append(inp.name, '1');
                     } else if (inp.type === 'radio') {
                         if (inp.checked) fd.append(inp.name, inp.value);
                     } else if (inp.value !== '') {
                         fd.append(inp.name, inp.value);
                     }
                 });
-                if (!fd.has('mergesession')) fd.append('mergesession', '1');
+                fd.set('mergesession', String(MERGE_CONFIG.mergesession));
 
                 fetch('/sessions/merge', {
                     method: 'POST',
@@ -111,19 +84,20 @@ $(document).ready(() => {
                 .then(r => {
                     const ct = r.headers.get('content-type') || '';
                     if (ct.includes('application/json')) {
-                        return r.json().then(j => ({ json: j }));
+                        return r.json().then(j => ({ json: j, ok: r.ok }));
                     }
-                    return r.text().then(t => ({ text: t }));
+                    return r.text().then(t => ({ text: t, ok: r.ok }));
                 })
                 .then(result => {
                     if (result.json) {
                         const data = result.json;
                         if (data.reload) { location.href = '/logout'; return; }
 
-                        if (data.status === 'accepted' && data.task_id) {
+                        if (result.ok && data.status === 'accepted' && data.task_id) {
                             $("#wait_layout").hide();
                             pollHeavyTask(data.task_id, {
                                 taskType: 'merge_sessions',
+                                onFail: () => { mergeSubmitInFlight = false; $btn.prop('disabled', false); },
                                 onDone: (res) => {
                                     const newId = (res && res.new_session) ? res.new_session : null;
                                     if (newId) {
@@ -136,7 +110,7 @@ $(document).ready(() => {
                             return;
                         }
 
-                        if (data.status === 'done' && data.new_session) {
+                        if (result.ok && data.status === 'done' && data.new_session) {
                             location.href = '/?id=' + encodeURIComponent(data.new_session);
                             return;
                         }
@@ -147,7 +121,9 @@ $(document).ready(() => {
                         return;
                     }
 
-                    location.reload();
+                    mergeSubmitInFlight = false;
+                    $btn.prop('disabled', false);
+                    serverError(result.text || 'Unknown response');
                 })
                 .catch(err => {
                     mergeSubmitInFlight = false;

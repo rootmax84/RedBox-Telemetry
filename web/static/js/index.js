@@ -69,23 +69,10 @@ $(document).ready(function () {
         noResultsText: localization.key['vars.nores'] || 'Oops, nothing found!',
     });
 
-    const selprofileChoices = new Choices('#selprofile', {
-        searchEnabled: false,
-        itemSelectText: null,
-        shouldSort: false,
-    });
-
-    const selyearChoices = new Choices('#selyear', {
-        searchEnabled: false,
-        itemSelectText: null,
-        shouldSort: false,
-    });
-
-    const selmonthChoices = new Choices('#selmonth', {
-        searchEnabled: false,
-        itemSelectText: null,
-        shouldSort: false,
-    });
+    for (const [key, selector] of Object.entries(sessionFilterSelectors)) {
+        sessionFilterChoices[key] = createSessionFilterChoice(selector);
+    }
+    window.lastFilters = readSessionFilters();
 
     choicesReady();
 
@@ -109,13 +96,6 @@ $(document).ready(function () {
     initStreamDensity();
     markActiveSess();
     markCurrSess();
-
-    // Filters init
-    window.lastFilters = {
-        profile: $('#selprofile').val(),
-        year: $('#selyear').val(),
-        month: $('#selmonth').val()
-    };
 });
 
 // =============================================================
@@ -504,8 +484,50 @@ function dataToggle() {
 // =============================================================
 // 4. Log upload dialog (was: inline <script> at bottom)
 // =============================================================
+// A clean EOF is not proof of success. The importer must send its final summary.
+async function consumeImportStream(response, onEvent) {
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '', summary = null;
+    function line(raw) {
+        if (!raw.trim()) return;
+        if (summary) throw new Error('Unexpected data after import summary');
+        const event = JSON.parse(raw);
+        if (!event || typeof event.type !== 'string') throw new Error('Invalid import event');
+        if (event.type === 'summary') {
+            const hasCounts = Number.isInteger(event.files_ok) && event.files_ok >= 0 &&
+                Number.isInteger(event.files_failed) && event.files_failed >= 0;
+            // Fatal errors from both current import endpoints omit file counts.
+            if (!hasCounts && event.error !== true) throw new Error('Invalid import summary');
+            summary = event;
+        }
+        onEvent(event);
+    }
+    try {
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split('\n');
+            buffer = lines.pop();
+            for (const raw of lines) line(raw);
+        }
+        line(buffer + decoder.decode());
+        if (!summary) throw new Error(localization.key['import.incomplete'] || 'Import result not confirmed');
+        return summary;
+    } catch (error) {
+        try { await reader.cancel(); } catch (_) { /* connection may already be closed */ }
+        throw error;
+    } finally { reader.releaseLock(); }
+}
+
 function uploadLogDialog() {
+    if (redDialog.current && !redDialog.current.options.canDismiss()) return;
     let reload_sw = false;
+    let uploadInProgress = false;
+    let readGeneration = 0;
+    let processedFiles = [];
+    let filesReady = false;
     const messageHtml = `<div class="drop-card" id="log">
          <div style="display:flex; justify-content:center; margin-bottom:10px;">
              <span class="label label-default" id="log-msg-def">${localization.key['import.label']}</span>
@@ -526,11 +548,10 @@ function uploadLogDialog() {
         message: messageHtml,
         btnClassSuccessText: "OK",
         btnClassFail: "hidden",
-        onResolve: () => {
-            if (reload_sw) {
-                window.location.href = '/';
-            }
-        }
+        canDismiss: () => !uploadInProgress,
+        canResolve: () => !uploadInProgress,
+        onResolve: () => { if (reload_sw) window.location.href = '/'; },
+        onDismiss: reason => { if (reload_sw && reason !== 'replaced') window.location.href = '/'; }
     });
 
     function appendLogListItem(text) {
@@ -545,7 +566,9 @@ function uploadLogDialog() {
         log_list.appendChild(hr);
     }
 
-    document.getElementById('redDialogWrap').style.width = 'auto';
+    const importDialog = document.getElementById('redDialogWrap');
+    if (!importDialog || !importDialog.querySelector('#logFile')) return;
+    importDialog.style.width = 'auto';
 
     const dropArea = document.getElementById('log');
     const fl = document.getElementById('logFile');
@@ -555,7 +578,7 @@ function uploadLogDialog() {
     const up_btn = $('#log-upload-btn');
     const log_list = document.getElementById('log-list');
 
-    window.processedFiles = [];
+    up_btn.hide();
 
     dropArea.addEventListener('drop', drop);
     dropArea.addEventListener('dragover', dragover);
@@ -564,6 +587,7 @@ function uploadLogDialog() {
     function drop(event) {
         event.preventDefault();
         dropArea.style.border = '';
+        if (uploadInProgress) return;
         fl.files = event.dataTransfer.files;
         checkLog();
     }
@@ -690,13 +714,18 @@ function uploadLogDialog() {
     }
 
     async function checkLog() {
+        if (uploadInProgress) return;
+        const generation = ++readGeneration;
+        filesReady = false;
+        processedFiles = [];
+        up_btn.hide();
+        const isCurrent = () => generation === readGeneration && importDialog.isConnected;
         msg_def.innerHTML = "";
         msg_err.innerHTML = "";
         msg_ok.innerHTML = "";
         log_list.innerHTML = "";
         const log_data = document.getElementById('logFile');
         let size = 0;
-        window.processedFiles = [];
 
         if (!log_data.files.length) {
             $("#log-list").css({"display": "none"});
@@ -728,6 +757,7 @@ function uploadLogDialog() {
         const filePromises = Array.from(log_data.files).map(async (file) => {
             try {
                 const startContent = await readFileStart(file);
+                if (!isCurrent()) return;
                 const { logType, logDate } = detectTypeAndDate(startContent, file.name);
                 if (!logType || !logDate) {
                     msg_def.innerHTML = "";
@@ -744,7 +774,7 @@ function uploadLogDialog() {
                     : `${logDate.getHours()}:${('0' + logDate.getMinutes()).slice(-2)}`;
                 const dateStr = `${localization.key['import.date']} ${dateDMY} ${dateTime})`;
 
-                window.processedFiles.push({
+                processedFiles.push({
                     name: file.name,
                     file: file,
                     type: logType
@@ -753,6 +783,7 @@ function uploadLogDialog() {
                 const typeLabel = logType === 'redlog' ? ' [RedManage]' : ' [Torque]';
                 appendLogListItem(` ${file.name} ${dateStr} ${typeLabel}`);
             } catch (e) {
+                if (!isCurrent()) return;
                 msg_def.innerHTML = "";
                 msg_err.innerHTML = localization.key['import.broken.label'];
                 msg_ok.innerHTML = "";
@@ -763,7 +794,8 @@ function uploadLogDialog() {
 
         await Promise.all(filePromises);
 
-        if (window.processedFiles.length === log_data.files.length) {
+        if (isCurrent() && processedFiles.length === log_data.files.length && processedFiles.length > 0) {
+            filesReady = true;
             msg_def.innerHTML = "";
             msg_ok.innerHTML = localization.key['import.ready'];
             up_btn.show();
@@ -772,161 +804,149 @@ function uploadLogDialog() {
 
     async function submitLog(event) {
         event.preventDefault();
+        if (uploadInProgress || !filesReady || !processedFiles.length) return;
         const logFile = document.getElementById('logFile');
+        uploadInProgress = true;
+        filesReady = false;
+        const okButton = importDialog.querySelector('#redDialogBtnYes');
+        if (okButton) okButton.disabled = true;
+        try {
+            up_btn.hide();
+            msg_err.innerHTML = "";
+            msg_def.innerHTML = "";
+            msg_ok.classList.add("wait");
+            msg_ok.innerHTML = localization.key['import.upload'];
+            logFile.setAttribute("disabled", "");
 
-        up_btn.hide();
-        msg_err.innerHTML = "";
-        msg_def.innerHTML = "";
-        msg_ok.classList.add("wait");
-        msg_ok.innerHTML = localization.key['import.upload'];
-        logFile.setAttribute("disabled", "");
-        logFile.setAttribute("disabled", "");
+            appendLogSeparator();
 
-        appendLogSeparator();
+            const groups = {};
+            for (const item of processedFiles) {
+                if (!groups[item.type]) groups[item.type] = [];
+                groups[item.type].push(item.file);
+            }
 
-        const groups = {};
-        for (const item of window.processedFiles) {
-            if (!groups[item.type]) groups[item.type] = [];
-            groups[item.type].push(item.file);
-        }
+            const endpoints = {
+                redlog: '/import/redlog',
+                torque: '/import/torque'
+            };
 
-        const endpoints = {
-            redlog: '/import/redlog',
-            torque: '/import/torque'
-        };
+            let hasErrors = false;
+            const summaryMessages = [];
+            let anyImported = false;
 
-        let hasErrors = false;
-        const summaryMessages = [];
+            // ────────────────────────────────────────────────────────
+            // Обработка одного NDJSON-потока от import_*.php
+            // ────────────────────────────────────────────────────────
+            function handleEvent(type, evt) {
+                const typeLabel = type === 'redlog' ? '[RedManage]' : '[Torque]';
 
-        // ────────────────────────────────────────────────────────
-        // Обработка одного NDJSON-потока от import_*.php
-        // ────────────────────────────────────────────────────────
-        async function consumeStream(type, response) {
-            const reader  = response.body.getReader();
-            const decoder = new TextDecoder();
-            let buffer = '';
+                switch (evt.type) {
+                    case 'error':
+                        hasErrors = true;
+                        msg_err.textContent = evt.message || 'Error';
+                        break;
 
-            while (true) {
-                const { done, value } = await reader.read();
-                if (done) break;
+                    case 'file_start':
+                        appendLogListItem(` ${evt.file} — ${localization.key['import.end']}`);
+                        break;
 
-                buffer += decoder.decode(value, { stream: true });
+                    case 'file_done':
+                        if (evt.status === 'ok') {
+                            anyImported = true;
+                            const sessionsStr = evt.sessions ? ` (${evt.sessions})` : '';
+                            appendLogListItem(` ✓ ${evt.file}${sessionsStr} ${typeLabel}`);
+                        } else {
+                            hasErrors = true;
+                            appendLogListItem(` ✗ ${evt.file} — ${evt.message || 'error'}`);
+                        }
+                        break;
 
-                let lines = buffer.split('\n');
-                buffer = lines.pop();   // неполная строка — оставляем
-
-                for (const line of lines) {
-                    const trimmed = line.trim();
-                    if (!trimmed) continue;
-                    let evt;
-                    try {
-                        evt = JSON.parse(trimmed);
-                    } catch (e) {
-                        console.warn('Bad NDJSON line:', trimmed);
-                        continue;
-                    }
-                    handleEvent(type, evt);
+                    case 'summary':
+                        if (evt.message) summaryMessages.push(evt.message);
+                        if (evt.error || evt.files_failed > 0) {
+                            hasErrors = true;
+                            if (evt.message) msg_err.textContent = evt.message;
+                        }
+                        break;
                 }
             }
 
-            // Остаток без завершающего \n
-            if (buffer.trim()) {
-                try {
-                    handleEvent(type, JSON.parse(buffer.trim()));
-                } catch (e) { /* ignore */ }
-            }
-        }
-
-        function handleEvent(type, evt) {
-            const typeLabel = type === 'redlog' ? '[RedManage]' : '[Torque]';
-
-            switch (evt.type) {
-                case 'error':
-                    hasErrors = true;
-                    msg_err.innerHTML = evt.message || 'Error';
-                    break;
-
-                case 'file_start':
-                    appendLogListItem(` ${evt.file} — ${localization.key['import.end']}`);
-                    break;
-
-                case 'file_done':
-                    if (evt.status === 'ok') {
-                        const sessionsStr = evt.sessions ? ` (${evt.sessions})` : '';
-                        appendLogListItem(` ✓ ${evt.file}${sessionsStr} ${typeLabel}`);
-                    } else {
-                        hasErrors = true;
-                        appendLogListItem(` ✗ ${evt.file} — ${evt.message || 'error'}`);
-                    }
-                    break;
-
-                case 'summary':
-                    if (evt.message) summaryMessages.push(evt.message);
-                    if (evt.files_failed && evt.files_failed > 0) {
-                        hasErrors = true;
-                    }
-                    break;
-            }
-        }
-
-        // ────────────────────────────────────────────────────────
-        // Запуск обоих потоков параллельно
-        // ────────────────────────────────────────────────────────
-        const streamPromises = Object.keys(groups).map(async (type) => {
-            const formData = new FormData();
-            groups[type].forEach(file => {
-                formData.append('file[]', file, file.name);
-            });
-
-            try {
-                const response = await fetch(endpoints[type], {
-                    method: 'POST',
-                    body: formData,
-                    headers: { 'X-Stream': '1' }
+            // ────────────────────────────────────────────────────────
+            // Запуск обоих потоков параллельно
+            // ────────────────────────────────────────────────────────
+            const streamPromises = Object.keys(groups).map(async (type) => {
+                const formData = new FormData();
+                groups[type].forEach(file => {
+                    formData.append('file[]', file, file.name);
                 });
 
-                const contentType = response.headers.get('content-type') || '';
+                try {
+                    const response = await fetch(endpoints[type], {
+                        method: 'POST',
+                        body: formData,
+                        headers: { 'X-Stream': '1' }
+                    });
 
-                // Streaming-путь
-                if (contentType.includes('application/x-ndjson')
-                    && response.body
-                    && typeof response.body.getReader === 'function'
-                ) {
-                    await consumeStream(type, response);
-                    return;
-                }
+                    const contentType = response.headers.get('content-type') || '';
 
-                // Fallback: сервер не поддержал streaming (старый nginx, PHP-ошибка до header())
-                // или ответ не OK — читаем как текст.
-                const text = await response.text();
-                if (response.ok) {
-                    summaryMessages.push(text);
-                    appendLogListItem(` ${type}: ${text}`);
-                } else {
+                    // Streaming-путь
+                    if (contentType.includes('application/x-ndjson')
+                        && response.body
+                        && typeof response.body.getReader === 'function'
+                    ) {
+                        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                        const summary = await consumeImportStream(response, evt => handleEvent(type, evt));
+                        if (!summary.error && summary.files_ok + summary.files_failed !== groups[type].length) {
+                            throw new Error(localization.key['import.incomplete']);
+                        }
+                        if (summary.files_ok > 0) anyImported = true;
+                        return;
+                    }
+
+                    // Fallback: сервер не поддержал streaming (старый nginx, PHP-ошибка до header())
+                    // или ответ не OK — читаем как текст.
+                    const text = await response.text();
+                    // Legacy plain-text responses have no machine-verifiable completion marker.
                     hasErrors = true;
-                    appendLogListItem(` ✗ ${type}: ${text || ('HTTP ' + response.status)}`);
+                    appendLogListItem(` ${type}: ${text || ('HTTP ' + response.status)}`);
+                    msg_err.textContent = localization.key['import.incomplete'];
+                } catch (error) {
+                    hasErrors = true;
+                    appendLogListItem(` ✗ ${type}: ${error.message}`);
                 }
-            } catch (error) {
-                hasErrors = true;
-                appendLogListItem(` ✗ ${type}: ${error.message}`);
-            }
-        });
+            });
 
-        await Promise.all(streamPromises);
+            await Promise.all(streamPromises);
+            reload_sw = reload_sw || anyImported;
 
-        if (hasErrors) {
-            msg_ok.innerHTML = '';
-            // msg_err уже заполнен через handleEvent('error') или fallback
-            if (!msg_err.innerHTML.trim()) {
-                msg_err.innerHTML = localization.key['import.broken.label'];
+            if (hasErrors) {
+                msg_ok.innerHTML = '';
+                // msg_err уже заполнен через handleEvent('error') или fallback
+                if (!msg_err.innerHTML.trim()) {
+                    msg_err.innerHTML = localization.key['import.broken.label'];
+                }
+            } else {
+                msg_ok.replaceChildren();
+                summaryMessages.forEach((message, index) => {
+                    if (index) msg_ok.appendChild(document.createElement('br'));
+                    msg_ok.appendChild(document.createTextNode(message));
+                });
+                if (!summaryMessages.length) msg_ok.textContent = 'OK';
+                reload_sw = true;
             }
-        } else {
-            msg_ok.innerHTML = summaryMessages.join('<br>') || 'OK';
-            reload_sw = true;
+
+        } catch (error) {
+            msg_ok.textContent = '';
+            msg_err.textContent = error.message || localization.key['import.incomplete'];
+        } finally {
+            msg_ok.classList.remove("wait");
+            logFile.removeAttribute("disabled");
+            logFile.value = '';
+            processedFiles = [];
+            uploadInProgress = false;
+            if (okButton) okButton.disabled = false;
         }
-
-        msg_ok.classList.remove("wait");
-        logFile.removeAttribute("disabled");
     }
 
     // ── вешаем обработчики ──
@@ -944,10 +964,13 @@ function uploadLogDialog() {
 // =============================================================
 // 5. Session actions (was: inline <script> at bottom)
 // =============================================================
+let singleDeleteInFlight = false;
 function delSession() {
+    if (singleDeleteInFlight) return;
     $("#wait_layout").hide();
     const sessionId   = APP_CONFIG.sessionId   || '';
     const sessionDate = APP_CONFIG.sessionDate || '';
+    const rangeStart = cutStart, rangeEnd = cutEnd;
     if (!sessionId.length) return;
 
     const formatTime = (timestamp) => {
@@ -958,9 +981,9 @@ function delSession() {
     };
 
     let messageText = `${localization.key['dialog.del.session']} (${sessionDate})`;
-    if (cutStart !== null && cutEnd !== null) {
-        const startTime = formatTime(cutStart);
-        const endTime   = formatTime(cutEnd);
+    if (rangeStart !== null && rangeEnd !== null) {
+        const startTime = formatTime(rangeStart);
+        const endTime   = formatTime(rangeEnd);
         messageText += ` <strong>${localization.key['dialog.del.range']}</strong> ${startTime} - ${endTime}`;
     }
     messageText += "?";
@@ -972,11 +995,14 @@ function delSession() {
         btnClassFail: "btn btn-info btn-sm",
         message: messageText,
         onResolve: function () {
+            if (singleDeleteInFlight) return;
+            singleDeleteInFlight = true;
+            const unlock = () => { singleDeleteInFlight = false; $("#wait_layout").hide(); };
             const fd = new FormData();
             fd.append('deletesession', sessionId);
-            if (cutStart !== null && cutEnd !== null) {
-                fd.append('cutstart', cutStart);
-                fd.append('cutend',   cutEnd);
+            if (rangeStart !== null && rangeEnd !== null) {
+                fd.append('cutstart', rangeStart);
+                fd.append('cutend',   rangeEnd);
             }
 
             const csrfMeta = document.querySelector('meta[name="csrf-token"]');
@@ -990,38 +1016,31 @@ function delSession() {
                 credentials: 'same-origin',
                 headers: { 'X-Requested-With': 'XMLHttpRequest' },
             })
-            .then(r => {
+            .then(async r => {
                 const ct = r.headers.get('content-type') || '';
-                if (ct.includes('application/json')) {
-                    return r.json();
+                if (!ct.includes('application/json')) {
+                    throw new Error(`Unexpected response (HTTP ${r.status})`);
                 }
-                // Не должно случаться при корректном del_session.php,
-                // но подстрахуемся на случай старого сервера/прокси.
-                return r.text().then(t => ({ _text: t }));
-            })
-            .then(data => {
-                if (data._text !== undefined) {
-                    location.reload();
+                const data = await r.json();
+                if (data.reload) { location.href = '/logout'; return; }
+                if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
+                if (data.status === 'done' && data.redirect) {
+                    location.href = data.redirect;
                     return;
                 }
-
-                if (data.reload)   { location.href = '/logout'; return; }
-                if (data.redirect) { location.href = data.redirect; return; }
-
                 if (data.status === 'accepted' && data.task_id) {
                     $("#wait_layout").hide();
                     pollHeavyTask(data.task_id, {
                         taskType: 'delete_sessions',
                         onDone: () => location.reload(),
+                        onFail: unlock,
                     });
                     return;
                 }
-
-                $("#wait_layout").hide();
-                serverError(data.error || 'Unknown response');
+                throw new Error(data.error || 'Unknown response');
             })
             .catch(err => {
-                $("#wait_layout").hide();
+                unlock();
                 serverError(err.message);
             });
         },
@@ -1035,6 +1054,7 @@ function exportSession(type) {
     $("#wait_layout").hide();
     const sessionId = APP_CONFIG.sessionId || '';
     const sessionDate = APP_CONFIG.sessionDate || '';
+    const rangeStart = cutStart, rangeEnd = cutEnd;
 
     const formatTime = (timestamp) => {
         const date = new Date(timestamp);
@@ -1046,9 +1066,9 @@ function exportSession(type) {
     };
 
     let messageText = `${localization.key['dialog.export']} ${type} (${sessionDate})`;
-    if (cutStart !== null && cutEnd !== null) {
-        const startTime = formatTime(cutStart);
-        const endTime = formatTime(cutEnd);
+    if (rangeStart !== null && rangeEnd !== null) {
+        const startTime = formatTime(rangeStart);
+        const endTime = formatTime(rangeEnd);
         messageText += ` <strong>${localization.key['dialog.del.range']}</strong> ${startTime} - ${endTime}`;
     }
     messageText += "?";
@@ -1061,8 +1081,8 @@ function exportSession(type) {
         message: messageText,
         onResolve: function () {
             let url = `/sessions/export?sid=${sessionId}&filetype=${type.toLowerCase()}`;
-            if (cutStart !== null && cutEnd !== null) {
-                url += `&cutstart=${cutStart}&cutend=${cutEnd}`;
+            if (rangeStart !== null && rangeEnd !== null) {
+                url += `&cutstart=${rangeStart}&cutend=${rangeEnd}`;
             }
             location.href = url;
         }
@@ -1148,6 +1168,7 @@ function shareSession() {
             btnClassFailText: localization.key['btn.no'],
             btnClassFail: "btn btn-info btn-sm",
             onResolve: () => doShare(true),
+            rejectOnDismiss: false,
             onReject:  () => doShare(false)
         });
     } else {
@@ -1190,20 +1211,46 @@ function addToFavorite() {
     });
 }
 
+let sessionFilterGeneration = 0;
+let sessionFilterController = null;
+const sessionFilterSelectors = { profile: '#selprofile', year: '#selyear', month: '#selmonth' };
+const sessionFilterChoices = {};
+
+function readSessionFilters() {
+    return Object.fromEntries(Object.entries(sessionFilterSelectors).map(([key, selector]) =>
+        [key, $(selector).val() || '']));
+}
+
+function createSessionFilterChoice(selector) {
+    return new Choices(selector, { searchEnabled: false, itemSelectText: null, shouldSort: false });
+}
+
+function restoreSessionFilters(filters) {
+    if (!filters) return;
+    for (const [key, selector] of Object.entries(sessionFilterSelectors)) {
+        if (($(selector).val() || '') === filters[key]) continue;
+        // Rebuild rather than setChoiceByValue: Choices refuses disabled placeholders.
+        const choice = sessionFilterChoices[key];
+        if (choice) choice.destroy();
+        $(selector).val(filters[key]);
+        if (choice) sessionFilterChoices[key] = createSessionFilterChoice(selector);
+    }
+}
+
 function updateSessionList() {
+    const generation = ++sessionFilterGeneration;
+    if (sessionFilterController) sessionFilterController.abort();
+    const controller = new AbortController();
+    sessionFilterController = controller;
     const currentSessionId = APP_CONFIG.sessionId || '';
     sid = currentSessionId;
-    const year = $('#selyear').val() || '';
-    const month = $('#selmonth').val() || '';
-    const profile = $('#selprofile').val() === localization.key['profile.ns']
-        ? 'Not Specified'
-        : ($('#selprofile').val() || '');
+    const filters = readSessionFilters();
+    const { year, month } = filters;
+    const profile = filters.profile === localization.key['profile.ns'] ? 'Not Specified' : filters.profile;
 
     $('.fetch-data').css('display', 'block');
-
-    $('#hiddenProfile').val(profile);
-    $('#hiddenYear').val(year);
-    $('#hiddenMonth').val(month);
+    // Do not allow navigation using a list belonging to the previous filters.
+    if (seshidtagChoices) seshidtagChoices.disable();
 
     let url = `/sessions/filtered/?current_id=${encodeURIComponent(currentSessionId)}`;
 
@@ -1217,14 +1264,17 @@ function updateSessionList() {
         url += `&profile=${encodeURIComponent(profile)}`;
     }
 
-    fetch(url)
+    fetch(url, { signal: controller.signal })
         .then(response => {
             if (!response.ok) throw new Error(`Network error: ${response.status}`);
             return response.json();
         })
         .then(data => {
+            if (generation !== sessionFilterGeneration) return;
+            sessionFilterController = null;
+            if (!data || !Array.isArray(data.sessions)) throw new Error('Invalid session list response');
             const allOptions = [];
-            const sessionCount = data.sessions ? data.sessions.length : 0;
+            const sessionCount = data.sessions.length;
 
             const translate = localization.key['filter.found'];
             const placeholderText = sessionCount
@@ -1265,6 +1315,7 @@ function updateSessionList() {
 
                 const selectElement = document.getElementById('seshidtag');
                 if (selectElement) {
+                    selectElement.disabled = false;
                     selectElement.innerHTML = '';
                     allOptions.forEach(option => {
                         const opt = document.createElement('option');
@@ -1286,13 +1337,12 @@ function updateSessionList() {
                 });
 
                 window.seshidtagChoices = seshidtagChoices;
-                markActiveSess();
-                markCurrSess();
             } else {
                 seshidtagChoices.destroy();
 
                 const selectElement = document.getElementById('seshidtag');
                 if (selectElement) {
+                    selectElement.disabled = false;
                     selectElement.innerHTML = '';
                     const noSessionOption = document.createElement('option');
                     noSessionOption.value = '';
@@ -1312,9 +1362,19 @@ function updateSessionList() {
                 window.seshidtagChoices = seshidtagChoices;
             }
 
+            // The form's hidden filters must always describe the list currently displayed.
+            $('#hiddenProfile').val(profile);
+            $('#hiddenYear').val(year);
+            $('#hiddenMonth').val(month);
+            window.lastFilters = filters;
+            if (sessionCount) { markActiveSess(); markCurrSess(); }
             $('.fetch-data').css('display', 'none');
         })
         .catch(error => {
+            if (generation !== sessionFilterGeneration) return;
+            sessionFilterController = null;
+            restoreSessionFilters(window.lastFilters);
+            if (seshidtagChoices) seshidtagChoices.enable();
             $('.fetch-data').css('display', 'none');
             serverError(error);
         });

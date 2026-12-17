@@ -14,6 +14,8 @@ let hasMore = false;
 let isLoading = false;
 let isFirstPage = true;
 let currentParams = null;
+let searchGeneration = 0;
+let searchController = null;
 
 function formatSessionDate(timestampMs, lang) {
     const ts = Math.floor(timestampMs / 1000);
@@ -90,6 +92,9 @@ function loadPage() {
     if (isLoading) return;
     if (!isFirstPage && !hasMore) return;
 
+    const generation = searchGeneration;
+    const controller = new AbortController();
+    searchController = controller;
     isLoading = true;
     $('.fetch-data').css('display', 'block');
 
@@ -110,10 +115,13 @@ function loadPage() {
     fetch('/search/query', {
         method: 'POST',
         body: params,
-        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+        signal: controller.signal
     })
     .then(response => response.json())
     .then(data => {
+        if (generation !== searchGeneration) return;
+        searchController = null;
         isLoading = false;
         $('.fetch-data').css('display', 'none');
 
@@ -121,12 +129,14 @@ function loadPage() {
 
         if (data.error) {
             showError(data.error);
-            resultsTable.style.display = 'none';
+            if (isFirstPage) resultsTable.style.display = 'none';
             return;
         }
 
         // Пусто на первой странице — "no results"
         if (isFirstPage && (!data.data || data.data.length === 0)) {
+            isFirstPage = false;
+            hasMore = false;
             noResults.style.display = 'block';
             resultsTable.style.display = 'none';
             return;
@@ -157,6 +167,8 @@ function loadPage() {
         }
     })
     .catch(err => {
+        if (generation !== searchGeneration) return;
+        searchController = null;
         isLoading = false;
         $('.fetch-data').css('display', 'none');
         showError(err.message);
@@ -182,6 +194,10 @@ form.addEventListener('submit', function (e) {
         return;
     }
 
+    ++searchGeneration;
+    if (searchController) searchController.abort();
+    searchController = null;
+    isLoading = false;
     currentParams = { pid, operator, value, range };
 
     clearResults();

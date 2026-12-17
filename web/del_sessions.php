@@ -237,7 +237,7 @@ if (isset($delsession)) {
         echo escapeHtml($translated_month . ' ' . $date);
         ?>
     </td>
-    <td id="length:<?php echo escapeHtml($x['session']); ?>">
+    <td id="length:<?php echo escapeHtml($x['session']); ?>" data-duration="<?php echo max(0, (int)$x["timeend"] - (int)$x["time"]); ?>">
         <?php 
         echo formatDuration((int)$x["time"], (int)$x["timeend"], $lang);
         ?>

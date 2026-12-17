@@ -3571,8 +3571,12 @@ document.addEventListener('keydown', (event) => {
         const menuToggle = document.querySelector('.menu-toggle');
         if (menuToggle) {
             menuToggle.checked = false;
+            menuToggle.closest('.menu-container')?.dispatchEvent(new Event('redbox:menu-sync'));
         }
+    } else if (event.key === 'Tab' && redDialog.current) {
+        redDialog.trapFocus(event);
     } else if (event.key === 'Delete' && typeof delSession === 'function') {
+        if (document.querySelector('#redDialogOverLay')) return;
         const t = event.target;
         const inEditable = t && (
             t.tagName === 'INPUT'  ||
@@ -3638,7 +3642,7 @@ function sortMergeDel() {
     table.find("th").removeClass("sorted-asc sorted-desc");
     $(this).addClass(this.asc ? "sorted-asc" : "sorted-desc");
 
-    table.find("tbody").empty();
+    table.find("tbody tr").detach();
     for (var i = 0; i < rows.length; i++) {
       table.find("tbody").append(rows[i]);
     }
@@ -3651,7 +3655,7 @@ function sortMergeDel() {
 
     table.find("th").removeClass("sorted-asc sorted-desc");
 
-    table.find("tbody").empty();
+    table.find("tbody tr").detach();
     for (var i = 0; i < originalRows.length; i++) {
       table.find("tbody").append(originalRows[i]);
     }
@@ -3665,7 +3669,7 @@ function sortMergeDel() {
       var valB = getCellValue(b, index);
 
       if (index === 3) { // duration
-        return parseDuration(valA) - parseDuration(valB);
+        return Number($(a).children("td").eq(index).attr("data-duration")) - Number($(b).children("td").eq(index).attr("data-duration"));
       } else if (index === 4) { // datapoints
         return parseInt(valA) - parseInt(valB);
       } else if (index === 5) { // profile (string comparison)
@@ -3678,10 +3682,7 @@ function sortMergeDel() {
     return $(row).children("td").eq(index).text().trim();
   }
 
-  function parseDuration(durationStr) {
-    var parts = durationStr.split(":");
-    return parseInt(parts[0]) * 3600 + parseInt(parts[1]) * 60 + parseInt(parts[2]);
-  }
+
 }
 
 const mapResize = (() => {
@@ -4486,91 +4487,92 @@ function heavyTaskUntrack(taskId) {
 
 /* ── Основной polling ─────────────────────────────────────── */
 
-function pollHeavyTask(taskId, options) {
-    options = options || {};
+const heavyTaskSubscribers = new Map();
 
-    if (heavyTasksMeta.has(taskId)) {
+function pollHeavyTask(taskId, options = {}) {
+    if (heavyTaskSubscribers.has(taskId)) {
+        heavyTaskSubscribers.get(taskId).push(options);
         return;
     }
-
-    const interval    = options.interval    || 2000;
-    const maxAttempts = options.maxAttempts || 900;   // ~30 минут
-
+    heavyTaskSubscribers.set(taskId, [options]);
+    const interval = options.interval || 2000;
+    const maxAttempts = options.maxAttempts || 900;
     heavyTaskTrack(taskId, { type: options.taskType });
     heavyIndicatorShow(taskId, options.taskType);
 
-    let attempts        = 0;
-    let consecutiveErrs = 0;
-    let finished        = false;
+    let attempts = 0, consecutiveErrs = 0, finished = false;
 
-    function finish(callback) {
+    function finish(success, result, notify = true) {
         if (finished) return;
         finished = true;
+        const subscribers = heavyTaskSubscribers.get(taskId) || [];
+        heavyTaskSubscribers.delete(taskId);
         heavyTaskUntrack(taskId);
         heavyIndicatorHide(taskId);
-        if (typeof callback === 'function') callback();
+        for (const subscriber of subscribers) {
+            try {
+                const callback = success ? subscriber.onDone : subscriber.onFail;
+                if (typeof callback === 'function') callback(result);
+            } catch (error) { console.error('Task callback failed:', error); }
+        }
+        if (!success && notify) serverError(result);
     }
 
-    function tick() {
-        attempts++;
-        if (attempts > maxAttempts) {
-            finish(() => serverError('Task timeout'));
+    async function tick() {
+        if (++attempts > maxAttempts) {
+            finish(false, 'Task status timeout');
             return;
         }
-
-        fetch('/tasks/' + encodeURIComponent(taskId), {
-            headers: { 'X-Requested-With': 'XMLHttpRequest' },
-            credentials: 'same-origin',
-        })
-        .then(r => {
-            const ct = r.headers.get('content-type') || '';
-            if (!ct.includes('application/json')) {
-                location.href = '/';
-                throw new Error('unexpected response');
-            }
-            return r.json().then(data => ({ status: r.status, data }));
-        })
-        .then(({ status, data }) => {
-            consecutiveErrs = 0;
-
-            if (status === 404) {
-                // Задача истекла по TTL Redis или её никогда не было
-                finish(() => { if (options.onDone) options.onDone(null); });
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 15000);
+        try {
+            const response = await fetch('/tasks/' + encodeURIComponent(taskId), {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                credentials: 'same-origin', signal: controller.signal,
+            });
+            const status = response.status;
+            const ct = response.headers.get('content-type') || '';
+            if (status === 404 || status === 400 || status === 403) {
+                finish(false, `Task status unavailable (HTTP ${status})`);
                 return;
             }
-            if (status === 403 || status === 400) {
-                // Чужая задача / мусорный task_id — просто снимаем
-                finish();
+            if (status === 401) {
+                finish(false, 'Authentication required', false);
+                location.href = '/logout';
                 return;
             }
-            if (data.error && !data.status) {
-                finish(() => serverError(data.error));
+            if (!ct.includes('application/json') || status < 200 || status >= 300) {
+                throw new Error(`Task status unavailable (HTTP ${status})`);
+            }
+            const data = await response.json();
+            if (data.reload) {
+                finish(false, 'Authentication required', false);
+                location.href = '/logout';
                 return;
             }
             if (data.status === 'done') {
-                finish(() => { if (options.onDone) options.onDone(data.result); });
+                finish(true, data.result);
                 return;
             }
-            if (data.status === 'failed') {
-                finish(() => {
-                    serverError(data.error || 'Task failed');
-                    if (options.onFail) options.onFail(data.error);
-                });
+            if (data.status === 'failed' || (data.error && !data.status)) {
+                finish(false, data.error || 'Task failed');
                 return;
             }
-            setTimeout(tick, interval);
-        })
-        .catch(err => {
-            consecutiveErrs++;
-            if (consecutiveErrs >= 5) {
-                finish(() => serverError(err.message || 'Task polling failed'));
+            if (!['queued', 'running'].includes(data.status)) {
+                throw new Error('Unknown task status');
+            }
+            consecutiveErrs = 0;
+        } catch (error) {
+            if (++consecutiveErrs >= 5) {
+                finish(false, error.message || 'Task polling failed');
                 return;
             }
-            setTimeout(tick, interval);
-        });
+        } finally {
+            clearTimeout(timeout);
+        }
+        if (!finished) setTimeout(tick, interval);
     }
-
-    tick();
+    void tick();
 }
 
 /* ── Resume после reload ──────────────────────────────────── */
@@ -4714,11 +4716,12 @@ let redDialog = {
         message: 'Confirmation',
         onResolve: () => {},
         onReject: () => {},
-        rejectOnDismiss: true
+        onDismiss: () => {},
+        canDismiss: () => true,
+        canResolve: () => true,
+        rejectOnDismiss: false
     },
-    confirmPromiseVal: null,
-    activeElement: null,
-    activeButton: null,
+    current: null,
 
     disableScroll() {
         document.documentElement.style.overflow = 'hidden';
@@ -4732,9 +4735,16 @@ let redDialog = {
         const menuToggle = document.querySelector('.menu-toggle');
         if (menuToggle) {
             menuToggle.checked = false;
+            menuToggle.closest('.menu-container')?.dispatchEvent(new Event('redbox:menu-sync'));
         }
         const options = {...this.options, ...customOptions};
-        this.doReset(options);
+        if (this.current) {
+            if (!this.current.options.canDismiss()) return Promise.resolve(null);
+            this.dismiss('replaced');
+            // An onDismiss callback may itself open a dialog.
+            if (this.current) return Promise.resolve(null);
+        }
+        const previousFocus = document.activeElement;
 
         // Disable scroll when dialog opens
         this.disableScroll();
@@ -4743,6 +4753,10 @@ let redDialog = {
         const dialogDiv = document.createElement('div');
         dialogDiv.id = 'redDialogWrap';
         dialogDiv.className = 'card dlg';
+        dialogDiv.setAttribute('role', 'dialog');
+        dialogDiv.setAttribute('aria-modal', 'true');
+        dialogDiv.setAttribute('aria-labelledby', 'redDialog_title');
+        dialogDiv.tabIndex = -1;
         dialogDiv.style = `
             position: absolute;
             width: 300px !important;
@@ -4770,30 +4784,29 @@ let redDialog = {
         yesBtn.id = 'redDialogBtnYes';
         yesBtn.style = 'min-width: 62px;';
         yesBtn.className = options.btnClassSuccess;
-        yesBtn.setAttribute('autofocus', '');
+        yesBtn.type = 'button';
         yesBtn.textContent = options.btnClassSuccessText;
-        yesBtn.addEventListener('click', () => this.resolve());
+        yesBtn.addEventListener('click', () => { if (this.current?.dialog === dialogDiv) this.resolve(); });
 
         // Create No button
         const noBtn = document.createElement('button');
         noBtn.id = 'redDialogBtnNo';
         noBtn.style = 'min-width: 62px;';
         noBtn.className = options.btnClassFail;
+        noBtn.type = 'button';
         noBtn.textContent = options.btnClassFailText;
-        noBtn.addEventListener('click', () => this.reject());
+        noBtn.addEventListener('click', () => { if (this.current?.dialog === dialogDiv) this.reject(); });
 
         // Add keyboard navigation
         noBtn.addEventListener('keydown', e => {
             if (e.key === 'ArrowRight') {
-                this.activeButton = yesBtn;
                 yesBtn.focus();
             }
         });
 
         yesBtn.addEventListener('keydown', e => {
             if (e.key === 'ArrowLeft') {
-                this.activeButton = noBtn;
-                noBtn.focus();
+                if (!noBtn.classList.contains('hidden') && !noBtn.disabled) noBtn.focus();
             }
         });
 
@@ -4808,8 +4821,14 @@ let redDialog = {
         document.body.appendChild(overlayDiv);
 
         const titleElement = document.getElementById("redDialog_title");
-        titleElement.addEventListener("click", () => {
-            this.dismiss();
+        titleElement.setAttribute('role', 'button');
+        titleElement.setAttribute('tabindex', '0');
+        titleElement.addEventListener('click', () => { if (this.current?.dialog === dialogDiv) this.dismiss(); });
+        titleElement.addEventListener('keydown', event => {
+            if (this.current?.dialog === dialogDiv && (event.key === 'Enter' || event.key === ' ')) {
+                event.preventDefault();
+                this.dismiss();
+            }
         });
 
         setTimeout(() => {
@@ -4820,63 +4839,62 @@ let redDialog = {
             }, 180);
         }, 20);
 
-        // Save active element and focus on Reject button
-        this.activeElement = document.activeElement;
-        noBtn.focus();
-        this.activeButton = noBtn;
+        // A single active dialog owns its own completion and callbacks.
+        let settle;
+        const promise = new Promise(resolve => { settle = resolve; });
+        this.current = { options, overlay: overlayDiv, dialog: dialogDiv, previousFocus, settle };
+        (noBtn.classList.contains('hidden') || noBtn.disabled ? yesBtn : noBtn).focus();
+        return promise;
+    },
 
-        // Return promise
-        return new Promise(resolve => {
-            this.confirmPromiseInterval = setInterval(() => {
-                if (this.confirmPromiseVal !== null) {
-                    this.doReset(options);
-                    resolve(this.confirmPromiseVal);
-                }
-            });
-        });
+    finish(result, callback) {
+        const current = this.current;
+        if (!current) return;
+        // Clear ownership before running any action; callbacks may open another dialog.
+        this.current = null;
+        current.overlay.remove();
+        this.enableScroll();
+        if (current.previousFocus && current.previousFocus.isConnected !== false) current.previousFocus.focus();
+        current.settle(result);
+        try {
+            const pending = callback();
+            if (pending && typeof pending.catch === 'function') pending.catch(error => serverError(error.message));
+        } catch (error) {
+            serverError(error.message);
+        }
     },
 
     resolve() {
-        this.onResolve();
-        this.confirmPromiseVal = true;
+        if (!this.current || !this.current.options.canResolve()) return;
+        this.finish(true, this.current.options.onResolve);
     },
 
     reject() {
-        this.onReject();
-        this.confirmPromiseVal = false;
+        if (!this.current || !this.current.options.canDismiss()) return;
+        this.finish(false, this.current.options.onReject);
     },
 
-    dismiss() {
-        // Closing a dialog need not execute its secondary button action.
-        if (this.rejectOnDismiss) {
-            this.reject();
-        } else {
-            this.confirmPromiseVal = false;
+    dismiss(reason = 'dismiss') {
+        if (!this.current || !this.current.options.canDismiss()) return;
+        const options = this.current.options;
+        this.finish(null, options.rejectOnDismiss ? options.onReject : () => options.onDismiss(reason));
+    },
+
+    trapFocus(event) {
+        if (!this.current) return;
+        const dialog = this.current.dialog;
+        const nodes = [...dialog.querySelectorAll('button, input, select, textarea, a[href], [tabindex]')]
+            .filter(el => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length);
+        if (!nodes.length) {
+            event.preventDefault();
+            dialog.focus();
+            return;
         }
-    },
-
-    doReset(options) {
-        const overlay = document.querySelector('#redDialogOverLay');
-        if (overlay) overlay.remove();
-
-        // Enable scroll when dialog closes
-        this.enableScroll();
-
-        this.confirmPromiseVal = null;
-
-        if (this.activeElement) {
-            this.activeElement.focus();
-            this.activeElement = null;
+        const first = nodes[0], last = nodes[nodes.length - 1];
+        const active = document.activeElement;
+        if (!nodes.includes(active) || (event.shiftKey ? active === first : active === last)) {
+            event.preventDefault();
+            (event.shiftKey ? last : first).focus();
         }
-
-        this.activeButton = null;
-        this.onResolve = options.onResolve;
-        this.onReject = options.onReject;
-        this.rejectOnDismiss = options.rejectOnDismiss;
-
-        clearInterval(this.confirmPromiseInterval);
-    },
-
-    onResolve() {},
-    onReject() {}
+    }
 };

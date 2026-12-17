@@ -34,6 +34,7 @@ function submitForm(el) {
                 location.href = '/logout';
                 return null;
             }
+            if (!response.ok) return response.text().then(message => { throw new Error(message || `HTTP ${response.status}`); });
             return response.text();
         })
         .then(responseText => {
@@ -45,6 +46,7 @@ function submitForm(el) {
         })
         .catch(error => {
             console.error('Error:', error);
+            serverError(error.message);
             setTimeout(() => {
                 submitBtn.disabled = false;
             }, 1000);

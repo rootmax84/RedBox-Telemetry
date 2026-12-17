@@ -56,7 +56,7 @@ try {
     $action = $_SERVER['REQUEST_METHOD'] === 'POST' ? 'added' : 'deleted';
 
     $db->execute_query(
-        "UPDATE sessions SET description = '-', favorite = ?
+        "UPDATE sessions SET favorite = ?
           WHERE user_id = ? AND session = ?",
         [$favorite_value, current_user_id(), $session_id]
     );

@@ -1904,7 +1904,7 @@
                     </div>
                 </div>
                 <div class="cntr" style="gap:10px">
-                    <button id="config-upload-btn" class="btn btn-info btn-sm" l10n="btn.upload" type="button"></button>
+                    <button id="config-upload-btn" disabled class="btn btn-info btn-sm" l10n="btn.upload" type="button"></button>
                     <button id="config-download-btn" class="btn btn-info btn-sm" l10n="btn.download" type="button"></button>
                 </div>
             </div>

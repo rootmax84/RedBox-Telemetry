@@ -10,6 +10,7 @@ let eop_sensor = null;
 let fp_sensor = null;
 let map_limit = null;
 let cfg_data = [];
+let cfgReadGeneration = 0;
 
 /* =====================================================
  *  VALIDATION HELPERS
@@ -177,72 +178,71 @@ async function checkSig() {
  *  CONFIG IMPORT/EXPORT
  * ===================================================== */
 
+function setCfgReady(ready) {
+    const button = document.getElementById('config-upload-btn');
+    if (button) button.disabled = !ready;
+}
+
 function checkCfg() {
     const fileInput = document.getElementById('cfgFile');
+    const generation = ++cfgReadGeneration;
+    cfg_data = [];
+    setCfgReady(false);
     const file = fileInput.files[0];
-
     if (!file) return;
+
+    function invalid(message) {
+        if (generation !== cfgReadGeneration) return;
+        cfg_data = [];
+        fileInput.value = '';
+        setCfgReady(false);
+        serverError(message);
+    }
 
     const reader = new FileReader();
     reader.onload = function (e) {
+        if (generation !== cfgReadGeneration) return;
         try {
-            const decodedString = atob(e.target.result);
-            const elements = decodedString.split(',');
-
-            if (elements.length !== 405 || elements[404] !== MCU_TERMINATOR) {
-                serverError(localization.key['import.broken.el']);
-                $("#cfgFile").value = '';
+            const elements = atob(e.target.result).split(',');
+            if (elements.length !== MCU_LOCAL_LENGTH + 1 || elements.at(-1) !== MCU_TERMINATOR) {
+                invalid(localization.key['import.broken.el']);
                 return;
             }
-
-            const numbers = [];
-            for (let i = 0; i < 404; i++) {
-                const s = String(elements[i]).trim();
-                if (!/^\d{1,3}$/.test(s)) {
-                    serverError(localization.key['import.broken.el']);
-                    $("#cfgFile").value = '';
-                    return;
-                }
-                const n = Number(s);
-                if (n < 0 || n > 255) {
-                    serverError(localization.key['import.broken.el']);
-                    $("#cfgFile").value = '';
-                    return;
-                }
-                numbers.push(n);
+            const numbers = elements.slice(0, -1).map(s => {
+                const value = String(s).trim();
+                return /^\d{1,3}$/.test(value) ? Number(value) : NaN;
+            });
+            if (!isValidByteArray(numbers, MCU_LOCAL_LENGTH)) {
+                invalid(localization.key['import.broken.el']);
+                return;
             }
-
             cfg_data = numbers;
-
+            setCfgReady(true);
         } catch (error) {
-            serverError(error.message);
-            $("#cfgFile").value = '';
+            invalid(error.message);
         }
     };
-
-    reader.onerror = function () {
-        serverError();
-        $("#cfgFile").value = '';
-    };
-
+    reader.onerror = () => invalid(localization.key['import.broken.el']);
+    reader.onabort = reader.onerror;
     reader.readAsText(file);
 }
 
-function cfgUpload() {
-    if (!cfg_data.length) return;
-
-    if (!isValidByteArray(cfg_data, MCU_LOCAL_LENGTH)) {
-        serverError(localization.key['import.broken.el']);
-        cfg_data = [];
-        return;
-    }
-
-    $("#cfgFile").value = '';
-    data = cfg_data;
-    cfg_data = [];
+async function cfgUpload() {
+    if (!isValidByteArray(cfg_data, MCU_LOCAL_LENGTH)) return;
+    const generation = cfgReadGeneration;
+    const snapshot = cfg_data.slice();
+    data = snapshot.slice();
+    setCfgReady(false);
     fillData();
     createChoices();
-    saveData();
+    await saveData();
+    // Keep a validated file available for retry on failure; never clear a newer selection.
+    if (generation !== cfgReadGeneration) return;
+    if (!remoteWriteUncertain && remoteArraysEqual(remoteConfirmedData, snapshot)) {
+        cfg_data = [];
+        document.getElementById('cfgFile').value = '';
+    }
+    setCfgReady(cfg_data.length > 0);
 }
 
 function cfgDownload() {
@@ -350,7 +350,35 @@ function setDataValue(data, address, value, type = 'auto') {
  * ===================================================== */
 
 let saveInFlight = false;
-let saveDesired  = false;
+let remoteSavePromise = null;
+let remoteConfirmedData = null;
+let remotePendingSnapshot = null;
+let remoteSendingSnapshot = null;
+let remoteWriteUncertain = false;
+let remoteReadInFlight = false;
+let remoteWriteGeneration = 0;
+
+function remoteArraysEqual(a, b) {
+    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => v === b[i]);
+}
+
+function rememberConfirmedRemote(snapshot) {
+    remoteConfirmedData = snapshot.slice();
+    // Browser storage is only a cache, never proof that a write succeeded.
+    try { localStorage.setItem('data', JSON.stringify(snapshot)); } catch (_) { /* optional cache */ }
+}
+
+function updateRemoteTimestamp(timestamp) {
+    if (!isValidTimestamp(timestamp)) return;
+    const twelveHour = Cookies.get('timeformat') == '12';
+    let date = new Date(Number(timestamp)).toLocaleString(twelveHour ? 'en-US' : 'ru-RU', {
+        year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit',
+        minute: '2-digit', second: '2-digit', hour12: twelveHour
+    }).replace(/-/g, '.').replace(', ', ' ');
+    if (twelveHour) date = date.replace(/\s?(AM|PM)/i, '$1');
+    $('#timestamp').html(`${localization?.key?.['remote.last.change'] || 'Last change'} <br> ${date}`);
+}
+
 
 /**
  * Route trusted-viewer requests to the remote-only capability endpoint.
@@ -387,139 +415,106 @@ function remoteConfigRequest(value) {
 
 function saveData() {
     if (!isValidByteArray(data, MCU_LOCAL_LENGTH)) {
-        xhrResponse('Invalid data array (length/range)');
+        serverError('Invalid data array (length/range)');
         return;
     }
-
-    const storedDataJson = localStorage.getItem("data");
-    const storedData = storedDataJson ? JSON.parse(storedDataJson) : [];
-    if (JSON.stringify(data) === JSON.stringify(storedData)) {
-        return;
+    const snapshot = data.slice();
+    if (remotePendingSnapshot && remoteArraysEqual(snapshot, remotePendingSnapshot)) return remoteSavePromise;
+    // If the user reverted to the currently sending snapshot, discard the older queued edit.
+    if (remoteSendingSnapshot && remoteArraysEqual(snapshot, remoteSendingSnapshot)) {
+        remotePendingSnapshot = null;
+        return remoteSavePromise;
     }
+    if (!saveInFlight && !remoteWriteUncertain && remoteArraysEqual(snapshot, remoteConfirmedData)) return;
 
-    localStorage.setItem("data", JSON.stringify(data));
-    stor_data = JSON.parse(JSON.stringify(data));
-
-    saveDesired = true;
-    if (saveInFlight) return;
-    void flushSave();
+    remotePendingSnapshot = snapshot;
+    ++remoteWriteGeneration; // invalidate reads started before this edit
+    if (!saveInFlight) remoteSavePromise = flushSave();
+    return remoteSavePromise;
 }
 
 async function flushSave() {
+    if (saveInFlight) return;
     saveInFlight = true;
-
+    let lastFailure = null;
+    let didSave = false;
     try {
-        while (saveDesired) {
-            saveDesired = false;
-
+        while (remotePendingSnapshot) {
+            const snapshot = remotePendingSnapshot;
+            remotePendingSnapshot = null;
+            remoteSendingSnapshot = snapshot;
             try {
-                const snapshot   = [...data];
-                const dataToSend = [...snapshot, MCU_TERMINATOR, Date.now()];
-
-                if (!isValidServerPayload(dataToSend.map(String))) {
-                    xhrResponse('Invalid outgoing payload');
-                    continue;
+                const outgoing = [...snapshot, MCU_TERMINATOR, Date.now()];
+                if (!isValidServerPayload(outgoing.map(String))) throw new Error('Invalid outgoing payload');
+                const response = await remoteConfigRequest(outgoing.join(','));
+                if (response.status !== 200) {
+                    throw new Error(`HTTP ${response.status}`);
                 }
-
-                const response = await remoteConfigRequest(dataToSend.join(','));
-
-                if (response.status === 200) {
-                    xhrResponse(localization.key['set.common.updated']);
-                    await fetchData();
-                } else if (response.status === 409) {
-                    // Сервер отверг устаревший timestamp: у него более новые данные.
-                    // Подтянем их и не будем перезаписывать.
-                    await fetchData();
-                    xhrResponse(localization.key['set.common.updated']);
-                } else {
-                    xhrResponse(localization.key['redlog.err']);
+                // Both current APIs return a 13-digit server-assigned timestamp.
+                // A proxy/login page with HTTP 200, or an interrupted body, is not an acknowledgement.
+                const timestamp = (await response.text()).trim();
+                if (!/^\d{13}$/.test(timestamp) || !isValidTimestamp(timestamp)) {
+                    throw new Error('Invalid remote acknowledgement');
                 }
-            } catch (err) {
-                console.error('[flushSave]', err);
-                xhrResponse(localization.key['redlog.err']);
+                rememberConfirmedRemote(snapshot);
+                remoteWriteUncertain = false;
+                didSave = true;
+                lastFailure = null;
+                try { updateRemoteTimestamp(timestamp); } catch (_) { /* display can refresh on next poll */ }
+            } catch (error) {
+                remoteWriteUncertain = true;
+                lastFailure = error;
+                console.error('[flushSave]', error);
+            } finally {
+                remoteSendingSnapshot = null;
             }
         }
     } finally {
         saveInFlight = false;
     }
+    // A failed/uncertain write leaves the edited bytes intact and retryable.
+    if (lastFailure) serverError(localization.key['redlog.err']);
+    else if (didSave) xhrResponse(localization.key['set.common.updated']);
+}
+
+function remoteHasPendingEdits() {
+    return saveInFlight || remoteWriteUncertain || !!remotePendingSnapshot ||
+        (remoteConfirmedData !== null && !remoteArraysEqual(data, remoteConfirmedData));
 }
 
 async function fetchData() {
+    if (remoteReadInFlight || remoteHasPendingEdits()) return null;
+    const generation = remoteWriteGeneration;
+    remoteReadInFlight = true;
+    const stale = () => generation !== remoteWriteGeneration || remoteHasPendingEdits();
     try {
         const response = await remoteConfigRequest('fetch');
-
+        if (stale()) return null;
         if (response.status === 200) {
-            const result = await response.text();
-            const parts = result.split(',');
-
+            const parts = (await response.text()).split(',');
+            if (stale()) return null;
             if (!isValidServerPayload(parts)) {
                 xhrResponse('Invalid server payload');
                 return null;
             }
-
-            // convert to numbers (except '~')
-            const newData = parts.map(item => {
-                const n = parseInt(item, 10);
-                return isNaN(n) ? item : n;
-            });
-
-            const newDataForComparison = [...newData];
-            newDataForComparison.splice(newDataForComparison.length - 2, 2);
-
-            const currentDataForComparison = [...data];
-
-            const arraysEqual = (arr1, arr2) => {
-                if (arr1.length !== arr2.length) return false;
-                for (let i = 0; i < arr1.length; i++) {
-                    if (arr1[i] !== arr2[i]) return false;
-                }
-                return true;
-            };
-
-            const dataChanged = !arraysEqual(currentDataForComparison, newDataForComparison);
-
-            data.length = 0;
-            data.push(...newData);
-
-            const date = new Date(data.at(-1));
-            let date_res = date.toLocaleString(
-                Cookies.get('timeformat') == '12' ? 'en-US' : 'ru-RU',
-                {
-                    year: 'numeric', month: '2-digit', day: '2-digit',
-                    hour: '2-digit', minute: '2-digit', second: '2-digit',
-                    hour12: Cookies.get('timeformat') == '12'
-                }
-            );
-            date_res = date_res.replace(/-/g, '.').replace(', ', ' ');
-            if (Cookies.get('timeformat') == '12') {
-                date_res = date_res.replace(/\s?(AM|PM)/i, '$1');
-            }
-
-            $("#timestamp").html(
-                `${localization.key['remote.last.change']} <br> ${date_res}`
-            );
-
-            data.splice(data.length - 2, 2);
-
-            if (dataChanged) {
-                xhrResponse(localization.key['remote.mcu.update.dialog']);
-                localStorage.setItem("data", JSON.stringify(data));
+            const snapshot = parts.slice(0, MCU_LOCAL_LENGTH).map(Number);
+            const changed = !remoteArraysEqual(data, snapshot);
+            data = snapshot.slice();
+            rememberConfirmedRemote(snapshot);
+            updateRemoteTimestamp(parts.at(-1));
+            if (changed) {
                 fillData();
                 createChoices();
+                xhrResponse(localization.key['remote.mcu.update.dialog']);
             }
-
-            return newData;
-
-        } else if (response.status === 403) {
-            location.reload();
-            return null;
-        } else if (response.status === 204) {
-            location.reload();
-        } else {
-            return null;
+            return [...snapshot, MCU_TERMINATOR, Number(parts.at(-1))];
         }
+        if (response.status === 403 || response.status === 204) location.reload();
+        return null;
     } catch (error) {
         return null;
+    } finally {
+        remoteReadInFlight = false;
     }
 }
 
@@ -1716,6 +1711,8 @@ function calibSetBtn() {
  * ===================================================== */
 
 $(document).ready(function () {
+    rememberConfirmedRemote(data);
+    setCfgReady(false);
     fetchData();
     fillData();
 
@@ -1741,7 +1738,7 @@ $(document).ready(function () {
                 } finally {
                     setTimeout(() => {
                         lockedButtons.delete(buttonId);
-                        $button.prop('disabled', false);
+                        $button.prop('disabled', buttonId === 'config-upload-btn' && !cfg_data.length);
                     }, delay);
                 }
             };

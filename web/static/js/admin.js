@@ -21,6 +21,7 @@ function maintenance() {
                 message: `${localization.key['dialog.maintenance.status']} ${mode}`,
                 btnClassSuccessText: localization.key['dialog.maintenance.en'],
                 btnClassFailText: localization.key['dialog.maintenance.dis'],
+                rejectOnDismiss: false,
                 btnClassFail: "btn btn-info btn-sm",
 
                 onResolve: function () {
@@ -90,7 +91,7 @@ function initTableSorting(tableSelector) {
     table.find("th").removeClass("sorted-asc sorted-desc");
     $(this).addClass(this.asc ? "sorted-asc" : "sorted-desc");
 
-    table.find("tbody").empty();
+    table.find("tbody tr").detach();
     for (var i = 0; i < rows.length; i++) {
       table.find("tbody").append(rows[i]);
     }
@@ -103,9 +104,10 @@ function initTableSorting(tableSelector) {
 
     table.find("th").removeClass("sorted-asc sorted-desc");
 
-    table.find("tbody").empty();
+    const present = new Set(table.find("tbody tr").toArray());
+    table.find("tbody tr").detach();
     for (var i = 0; i < originalRows.length; i++) {
-      table.find("tbody").append(originalRows[i]);
+      if (present.has(originalRows[i])) table.find("tbody").append(originalRows[i]);
     }
 
     updateRowNumbers(table);
@@ -116,10 +118,10 @@ function initTableSorting(tableSelector) {
       var valA = getCellValue(a, index);
       var valB = getCellValue(b, index);
 
-      if (index === 2 || index === 3) {
-        return parseFloat(valA === "-" ? 0 : valA) - parseFloat(valB === "-" ? 0 : valB);
-      } else if (index === 4 || index === 5) {
-        return parseDateOrDefault(valA) - parseDateOrDefault(valB);
+      if ([2, 3, 4].includes(index)) {
+        const rawA = $(a).children('td').eq(index).attr('data-sort');
+        const rawB = $(b).children('td').eq(index).attr('data-sort');
+        return Number(rawA || 0) - Number(rawB || 0);
       } else {
         return valA.toString().localeCompare(valB.toString());
       }
@@ -129,25 +131,6 @@ function initTableSorting(tableSelector) {
   function getCellValue(row, index) {
     var cell = $(row).children("td").eq(index);
     return cell.text().trim();
-  }
-
-  function parseDateOrDefault(dateStr) {
-    if (dateStr === "-") {
-      return 0;
-    }
-
-    var parts = dateStr.split(" ");
-    var dateParts = parts[0].split("-");
-    var timeParts = parts[1].split(":");
-
-    return new Date(
-      parseInt(dateParts[0]),
-      parseInt(dateParts[1]) - 1,
-      parseInt(dateParts[2]),
-      parseInt(timeParts[0]),
-      parseInt(timeParts[1]),
-      parseInt(timeParts[2])
-    ).getTime();
   }
 
   function updateRowNumbers(table) {
@@ -168,15 +151,31 @@ function initTableSorting(tableSelector) {
   }
 }
 
+const adminDeletingUsers = new Set();
 function adminUserDelete(username) {
+    if (adminDeletingUsers.has(username)) return;
+    const escaped = document.createElement('span');
+    escaped.textContent = username;
     let dialogOpt = {
         title: localization.key['dialog.confirm'],
         btnClassSuccessText: localization.key['dialog.delete'],
         btnClassFailText: localization.key['dialog.cancel'],
         btnClassFail: "btn btn-info btn-sm",
-        message: `${localization.key['admin.del.title']} ${username}?`,
+        message: `${localization.key['admin.del.title']} ${escaped.innerHTML}?`,
         onResolve: function () {
-            const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+            if (adminDeletingUsers.has(username)) return;
+            adminDeletingUsers.add(username);
+            const unlock = () => adminDeletingUsers.delete(username);
+            const done = message => {
+                unlock();
+                const row = [...document.querySelectorAll('tr[data-username]')].find(el => el.dataset.username === username);
+                if (row) {
+                    row.remove();
+                    document.querySelectorAll('.users-list tbody tr').forEach((item, index) => { item.cells[0].textContent = String(index + 1); });
+                }
+                xhrResponse(message || 'OK');
+            };
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
             const formData = new FormData();
             formData.append('del_login', username);
             formData.append('csrf_token', csrfToken);
@@ -188,47 +187,32 @@ function adminUserDelete(username) {
                 credentials: 'same-origin',
                 headers: { 'X-Requested-With': 'XMLHttpRequest' },
             })
-            .then(response => {
+            .then(async response => {
                 const ct = response.headers.get('content-type') || '';
-                if (ct.includes('application/json')) {
-                    return response.json().then(j => ({ json: j }));
-                }
-                return response.text().then(t => ({ text: t }));
-            })
-            .then(result => {
-                if (result.json) {
-                    const data = result.json;
-                    if (data.reload) { location.href = '/logout'; return; }
-
-                    if (data.status === 'accepted' && data.task_id) {
-                        pollHeavyTask(data.task_id, {
-                            taskType: 'delete_user',
-                            onDone: () => {
-                                xhrResponse(data.message || 'OK');
-                                const row = document.querySelector(`tr[data-username="${username}"]`);
-                                if (row) {
-                                    row.style.pointerEvents = 'none';
-                                    row.style.opacity = '0.5';
-                                }
-                            },
-                        });
-                        return;
-                    }
-                    xhrResponse(data.message || data.error || 'OK');
+                const result = ct.includes('application/json') ? await response.json() : { message: await response.text() };
+                if (result.reload) { location.href = '/logout'; return; }
+                if (!response.ok) throw new Error(result.error || result.message || `HTTP ${response.status}`);
+                if (result.status === 'accepted' && result.task_id) {
+                    pollHeavyTask(result.task_id, {
+                        taskType: 'delete_user',
+                        onDone: () => done(result.message),
+                        onFail: unlock,
+                    });
                     return;
                 }
-
-                // Fallback: HTML/plain-текст
-                xhrResponse(result.text);
-                const row = document.querySelector(`tr[data-username="${username}"]`);
-                if (row) {
-                    row.style.pointerEvents = 'none';
-                    row.style.opacity = '0.5';
+                if (result.status === 'done') {
+                    done(result.message);
+                    return;
                 }
+                // Older servers return a translated success string, not an outcome object.
+                const prefix = localization.key['admin.del.ok'];
+                if (prefix && typeof result.message === 'string' && result.message === prefix + username) {
+                    done(result.message);
+                    return;
+                }
+                throw new Error(result.error || result.message || 'Unknown response');
             })
-            .catch(error => {
-                serverError(error.message);
-            });
+            .catch(error => { unlock(); serverError(error.message); });
         }
     };
     redDialog.make(dialogOpt);
