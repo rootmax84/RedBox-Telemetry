@@ -4770,8 +4770,8 @@ let redDialog = {
             transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.3s ease;`;
 
         dialogDiv.innerHTML = `
-            <div id="redDialog_title" style="min-height: 26px;border-bottom:1px dashed #777;color:${options.titleColor};cursor:pointer;">${options.title}</div>
-            <p id="dialogText" style="text-align: left;padding: 16px 5px 0px 10px;width: 100%;margin: 0;font-size: 13px;max-width:280px">${options.message}</p>
+            <div id="redDialog_title" style="min-height: 26px;border-bottom:1px solid #ccc;color:${options.titleColor};cursor:pointer;">${options.title}</div>
+            <p id="dialogText" style="text-align: left;padding: 14px 10px;width: 100%;margin: 0;font-size: 13px;max-width:280px">${options.message}</p>
         `;
 
         // Create buttons container
@@ -4833,11 +4833,7 @@ let redDialog = {
 
         setTimeout(() => {
             dialogDiv.style.opacity = "1";
-            dialogDiv.style.transform = "translate(50%, -50%) scale(1.05)";
-            setTimeout(() => {
-                dialogDiv.style.transform = "translate(50%, -50%) scale(1)";
-            }, 180);
-        }, 20);
+        });
 
         // A single active dialog owns its own completion and callbacks.
         let settle;

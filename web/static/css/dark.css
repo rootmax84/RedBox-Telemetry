@@ -3,7 +3,7 @@ html {
 }
 
 .btn-sm {
-  filter: grayscale(1) invert(1);
+  filter: invert(1) hue-rotate(180deg);
 }
 
 .navbar {
@@ -27,6 +27,10 @@ html {
 #redDialogOverLay {
   filter: invert(1);
   backdrop-filter: invert(1) blur(2px);
+}
+
+#redDialogBtnNo {
+  filter: invert(0);
 }
 
 #conn_lost {
