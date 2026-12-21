@@ -153,7 +153,7 @@ function syncStreamControls() {
         button.querySelector('path').setAttribute('d', stream ? 'M5 5h14v14H5z' : 'M5 4v16l15-8z');
     });
     if (streamBtn_svg !== null) {
-        streamBtn_svg.style.color = stream ? '#008000' : 'inherit';
+        streamBtn_svg.style.color = stream ? 'var(--theme-success)' : 'inherit';
         const button = streamBtn_svg.closest('a');
         if (button) {
             button.setAttribute('aria-pressed', String(stream));

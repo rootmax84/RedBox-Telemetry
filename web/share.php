@@ -162,8 +162,8 @@ include_once __DIR__ . '/src/head.php';
                 <div id="theme-switch"></div>
                 <div class="chart-fill-toggle" onClick="chartToggle()" style="right:70px"></div>
                 <div class="login-lang" id="lang-switch" style="position:absolute;top:10px;right:40px">
-                    <div class="selected-lang" id="selected-lang" style="width:24px;height:24px;color:#5d5d5d"></div>
-                      <ul class="lang-options" id="lang-options" style="background:#fff">
+                    <div class="selected-lang" id="selected-lang" style="width:24px;height:24px;color:var(--theme-icon)"></div>
+                      <ul class="lang-options" id="lang-options" style="background:var(--theme-menu)">
                         <li data-value="en">English</li>
                         <li data-value="ru">Русский</li>
                         <li data-value="es">Español</li>

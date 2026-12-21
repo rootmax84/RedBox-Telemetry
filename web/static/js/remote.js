@@ -1260,9 +1260,9 @@ function fillData() {
 
     const statusConfig = {
         0: { text: nodata, action: (el) => el.removeAttr("style") },
-        1: { text: error, color: "red" },
-        239: { text: ok, color: "green" },
-        default: { text: fake, color: "#ff6600" }
+        1: { text: error, color: "var(--theme-danger)" },
+        239: { text: ok, color: "var(--theme-success)" },
+        default: { text: fake, color: "var(--theme-warning)" }
     };
 
     [398, 399, 400, 401, 402].forEach((dataIndex, index) => {

@@ -67,12 +67,12 @@ function convertToRealTime(processedTime) {
         tooltipStyles: {
           position: 'absolute',
           display: 'none',
-          background: '#fff',
+          background: 'var(--theme-surface)',
           'z-index': '100',
           padding: '0.4em 0.6em',
           'border-radius': '0.5em',
           'font-size': '0.8em',
-          border: '1px dashed rgba(0,0,0,.4)'
+          border: '1px dashed var(--theme-chart-guide)'
         },
         delta: function (previousDataPoint, dataPoint) {
           if (!previousDataPoint) {

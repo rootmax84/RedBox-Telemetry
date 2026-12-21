@@ -8,17 +8,17 @@
 
 .tabs {
     display: flex;
-    background-color: #fff;
+    background-color: var(--theme-surface);
     border-radius: 10px;
     overflow: hidden;
-    border: 1px solid #aaa9;
-    box-shadow: 1px 1px 4px 1px rgba(2,2,2,.1);
+    border: 1px solid var(--theme-line-dashed);
+    box-shadow: 1px 1px 4px 1px var(--theme-shadow);
 }
 
 .tab {
     padding: 10px 10px;
     cursor: pointer;
-    background-color: #f0f0f0;
+    background-color: var(--theme-surface-raised);
     border: none;
     outline: none;
     flex: 1;
@@ -31,17 +31,17 @@
     justify-content: center;
     gap: 8px;
     position: relative;
-    color: #606060;
+    color: var(--theme-text-secondary);
 }
 
 .tab:hover {
-    background-color: #e0e0e0;
+    background-color: var(--theme-surface-hover);
 }
 
 .tab.active {
-    background-color: #fff;
-    border-bottom: 3px solid #961911cc;
-    color: #961911cc;
+    background-color: var(--theme-surface);
+    border-bottom: 3px solid var(--theme-accent-border);
+    color: var(--theme-accent);
 }
 
 .tab::before {
@@ -100,7 +100,9 @@
 }
 
 .tab-content {
-    background-color: #fff;
+    /* The cards supply their own surface. A filled panel would show square
+       corners behind their rounded borders in the dark theme. */
+    background-color: transparent;
     margin-top: 20px;
     transition-behavior: allow-discrete;
     transition: opacity 0.25s ease-in-out, transform 0.25s ease-in-out, display .25s;
@@ -116,19 +118,22 @@
 }
 
 .card-remote {
-    background-color: #fff;
+    background-color: var(--theme-surface);
+    /* Do not paint the card surface beneath the dashed border or its
+       antialiased junction with the solid red/blue accent. */
+    background-clip: padding-box;
     border-radius: 10px;
     padding: 5px 15px 0;
     margin-bottom: 20px;
-    border: 1px dashed #a9a9a9;
-    border-left: 3px solid #961911cc;
+    border: 1px dashed var(--theme-line-dashed);
+    border-left: 3px solid var(--theme-accent-border);
 }
 
 .card-remote h1 {
     font-size: 16px;
     margin-bottom: 15px;
-    color: #333;
-    border-bottom: 1px solid #eee;
+    color: var(--theme-text);
+    border-bottom: 1px solid var(--theme-line-soft);
     padding-bottom: 10px;
 }
 
@@ -136,15 +141,15 @@
     border-collapse: collapse;
     border-spacing: 0;
     empty-cells: show;
-    border: 1px solid #cbcbcb;
+    border: 1px solid var(--theme-line-strong);
     width: 100%;
     font-size: 14px;
-    background-color: #fff;
+    background-color: var(--theme-surface);
 }
 
 .remote-table td,
 .remote-table th {
-    border-left: 1px solid #cbcbcb;
+    border-left: 1px solid var(--theme-line-strong);
     border-width: 0 0 0 1px;
     font-size: inherit;
     margin: 0;
@@ -160,34 +165,34 @@
 }
 
 .remote-table thead {
-    background-color: #e0e0e0;
-    color: #000;
+    background-color: var(--theme-surface-hover);
+    color: var(--theme-text);
     text-align: left;
     vertical-align: bottom;
 }
 
 .remote-table th {
     font-weight: 600;
-    border-bottom: 1px solid #cbcbcb;
+    border-bottom: 1px solid var(--theme-line-strong);
 }
 
 .remote-table td {
-    border-bottom: 1px solid #cbcbcb;
+    border-bottom: 1px solid var(--theme-line-strong);
     background-color: transparent;
 }
 
 .remote-table tbody > tr:nth-child(odd) > td {
-    background-color: #f8f8f8;
+    background-color: var(--theme-stripe);
 }
 
 .remote-table tbody > tr:hover > td {
-    background-color: #9619111c;
+    background-color: var(--theme-accent-soft);
 }
 
 .remote-table-horizontal td,
 .remote-table-horizontal th {
     border-width: 0 0 1px 0;
-    border-bottom: 1px solid #cbcbcb;
+    border-bottom: 1px solid var(--theme-line-strong);
 }
 
 .remote-table-horizontal tbody > tr:last-child > td {
@@ -200,16 +205,16 @@
 }
 
 .remote-table-striped tr:nth-child(2n-1) td {
-    background-color: #f2f2f2;
+    background-color: var(--theme-surface-raised);
 }
 
 .remote-table-bordered {
-    border: 1px solid #cbcbcb;
+    border: 1px solid var(--theme-line-strong);
 }
 
 .remote-table-bordered td,
 .remote-table-bordered th {
-    border: 1px solid #cbcbcb;
+    border: 1px solid var(--theme-line-strong);
 }
 
 .remote-table-bordered tbody > tr:last-child > td {
@@ -217,7 +222,7 @@
 }
 
 .remote-table.logic-table th {
-    background-color: #f5f5f5;
+    background-color: var(--theme-surface-subtle);
 }
 
 .card-remote .remote-table {
@@ -226,12 +231,12 @@
 }
 
 .card-remote .remote-table th {
-    background-color: #f9f9f9;
-    border-bottom: 2px solid #e0e0e0;
+    background-color: var(--theme-field);
+    border-bottom: 2px solid var(--theme-line);
 }
 
 .card-remote .remote-table td {
-    border-bottom: 1px solid #eee;
+    border-bottom: 1px solid var(--theme-line-soft);
 }
 
 .card-remote .remote-table tr:last-child td {
@@ -247,8 +252,8 @@
 .value-button {
     width: 40px;
     height: 30px;
-    background-color: #f0f0f0;
-    border: 1px solid #ddd;
+    background-color: var(--theme-surface-raised);
+    border: 1px solid var(--theme-line);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -257,23 +262,38 @@
 }
 
 .value-button:hover {
-    background-color: #e0e0e0;
+    background-color: var(--theme-surface-hover);
+}
+
+/* SVG backgrounds do not inherit currentColor from their parent.
+   Mask only the original 16px glyph, preserving its size and position. */
+.value-button:is(.decrease, .increase)::before {
+    content: "";
+    width: 16px;
+    height: 16px;
+    flex: none;
+    background-color: #000;
+    -webkit-mask: var(--value-icon) center / contain no-repeat;
+    mask: var(--value-icon) center / contain no-repeat;
+    pointer-events: none;
+}
+
+:root[data-theme="dark"] .value-button:is(.decrease, .increase)::before {
+    background-color: var(--theme-text);
 }
 
 .value-button.decrease {
     border-radius: 20px 0 0 20px;
-    background: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgdmlld0JveD0iMCAwIDI0IDI0Ij48cGF0aCBmaWxsPSJjdXJyZW50Q29sb3IiIGQ9Ik0xOCAxMi45OThINmExIDEgMCAwIDEgMC0yaDEyYTEgMSAwIDAgMSAwIDJ6Ii8+PC9zdmc+") no-repeat 4px;
-    background-color: rgba(230,230,230);
-    background-position-x: center;
+    --value-icon: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgdmlld0JveD0iMCAwIDI0IDI0Ij48cGF0aCBmaWxsPSJjdXJyZW50Q29sb3IiIGQ9Ik0xOCAxMi45OThINmExIDEgMCAwIDEgMC0yaDEyYTEgMSAwIDAgMSAwIDJ6Ii8+PC9zdmc+");
+    background-color: var(--theme-surface-muted);
     margin-right: -6px;
     border-right: none;
 }
 
 .value-button.increase {
     border-radius: 0 20px 20px 0;
-    background: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgdmlld0JveD0iMCAwIDI0IDI0Ij48cGF0aCBmaWxsPSJjdXJyZW50Q29sb3IiIGQ9Ik0xOCAxMi45OThoLTV2NWExIDEgMCAwIDEtMiAwdi01SDZhMSAxIDAgMCAxIDAtMmg1di01YTEgMSAwIDAgMSAyIDB2NWg1YTEgMSAwIDAgMSAwIDJ6Ii8+PC9zdmc+") no-repeat 4px;
-    background-color: rgba(230,230,230);
-    background-position-x: center;
+    --value-icon: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgdmlld0JveD0iMCAwIDI0IDI0Ij48cGF0aCBmaWxsPSJjdXJyZW50Q29sb3IiIGQ9Ik0xOCAxMi45OThoLTV2NWExIDEgMCAwIDEtMiAwdi01SDZhMSAxIDAgMCAxIDAtMmg1di01YTEgMSAwIDAgMSAyIDB2NWg1YTEgMSAwIDAgMSAwIDJ6Ii8+PC9zdmc+");
+    background-color: var(--theme-surface-muted);
     margin-left: -6px;
     border-left: none;
 }
@@ -306,7 +326,7 @@
     left: 0;
     right: 0;
     bottom: 0;
-    background-color: #ccc;
+    background-color: var(--theme-surface-active);
     transition: .4s;
     border-radius: 24px;
 }
@@ -318,13 +338,13 @@
     width: 16px;
     left: 4px;
     bottom: 4px;
-    background-color: white;
+    background-color: var(--theme-text-inverse);
     transition: .4s;
     border-radius: 50%;
 }
 
 input:checked + .slider {
-    background-color: #961911;
+    background-color: var(--theme-brand);
 }
 
 input:checked + .slider:before {
@@ -332,8 +352,8 @@ input:checked + .slider:before {
 }
 
 .remote-button {
-    background-color: #f0f0f0;
-    border: 1px solid #ddd;
+    background-color: var(--theme-surface-raised);
+    border: 1px solid var(--theme-line);
     padding: 8px 15px;
     border-radius: 4px;
     cursor: pointer;
@@ -341,7 +361,7 @@ input:checked + .slider:before {
 }
 
 .remote-button:hover {
-    background-color: #e0e0e0;
+    background-color: var(--theme-surface-hover);
 }
 
 .button-primary {
@@ -413,7 +433,7 @@ input:checked + .slider:before {
 #ds0-color, #ds1-color, #ds2-color, #ds3-color, #ds4-color {
     padding: 5px 10px;
     border-radius: 4px;
-    background-color: #f0f0f0;
+    background-color: var(--theme-surface-raised);
     text-align: center;
 }
 
@@ -428,7 +448,7 @@ input:checked + .slider:before {
 }
 
 .collision {
-    border: 1px solid red !important;
+    border: 1px solid var(--theme-danger) !important;
 }
 
 @media screen and (max-width: 930px) {
@@ -439,7 +459,7 @@ input:checked + .slider:before {
     .tab {
         padding: 5px;
         justify-content: space-between;
-        border-bottom: 1px solid #ababab;
+        border-bottom: 1px solid var(--theme-line-dashed);
     }
 
     .tab:last-child {
@@ -447,7 +467,7 @@ input:checked + .slider:before {
     }
 
     .tab.active {
-        border-bottom: 1px solid #961911cc;
+        border-bottom: 1px solid var(--theme-accent-border);
         border-radius: 0;
     }
 

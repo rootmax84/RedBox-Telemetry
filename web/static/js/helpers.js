@@ -499,7 +499,7 @@ function sliceChartDataByTime(points, lower, upper) {
 function installChartHoverGuide(placeholder, chart) {
     const guide = $('<div>').addClass('chart-hover-guide').css({
         position: 'absolute',
-        borderLeft: `${chart_lineWidth}px dashed rgba(0,0,0,.4)`,
+        borderLeft: `${chart_lineWidth}px dashed var(--theme-chart-guide)`,
         pointerEvents: 'none',
         display: 'none'
     }).appendTo(placeholder);
@@ -548,6 +548,31 @@ function installChartHoverGuide(placeholder, chart) {
     });
 }
 
+function chartThemeColors() {
+    const styles = getComputedStyle(document.documentElement);
+    return {
+        label: styles.getPropertyValue('--theme-chart-label').trim(),
+        grid: styles.getPropertyValue('--theme-chart-grid').trim()
+    };
+}
+
+// Redraw only the existing instance: preserve samples, trim, hidden series,
+// axes bounds, legend selection, Map/Stream state and progressive rendering.
+document.addEventListener('redbox:themechange', () => {
+    if (!plot || !plot.getCanvas()?.isConnected) return;
+    const colors = chartThemeColors();
+    const opts = plot.getOptions();
+    opts.grid.color = colors.label;
+    opts.grid.tickColor = colors.grid;
+    opts.grid.borderColor = colors.grid;
+    for (const axis of Object.values(plot.getAxes())) {
+        axis.options.color = colors.grid;
+        axis.options.tickColor = colors.grid;
+    }
+    plot.setupGrid();
+    plot.draw();
+});
+
 function doPlot(position) {
     //Remove plot presence
     if (plot) {
@@ -582,7 +607,10 @@ function doPlot(position) {
         plot.draw();
         heatData = dataSet;
     };
+    const colors = chartThemeColors();
     plot = $.plot("#placeholder", flotData, {
+        xaxis: { color: colors.grid, tickColor: colors.grid },
+        yaxis: { color: colors.grid, tickColor: colors.grid },
         xaxes: [ {
             mode: "time",
             timezone: "browser",
@@ -620,6 +648,9 @@ function doPlot(position) {
         },
         selection: { mode: "x" },
         grid: {
+            color: colors.label,
+            tickColor: colors.grid,
+            borderColor: colors.grid,
             touchmove: true,
             mouseActiveRadius: 100,
             hoverable: true,
@@ -2251,7 +2282,6 @@ let initMapLeaflet = () => {
     });
 
     let esri = new L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-        className: 'esri-dark',
         maxZoom: 19,
         attribution: '© Esri'});
 
@@ -3178,10 +3208,10 @@ let initMapLeaflet = () => {
 
             function createLabel(container, value) {
                 const label = L.DomUtil.create('div', 'hotline-legend-label', container);
-                label.style.border = '2px solid rgba(0, 0, 0, 0.2)';
+                label.style.border = '2px solid var(--theme-map-border)';
                 label.style.borderRadius = '4px';
                 label.style.padding = '2px';
-                label.style.background = '#fff';
+                label.style.background = 'var(--theme-surface)';
                 label.style.backgroundClip = 'padding-box';
                 label.style.textAlign = 'center';
                 label.innerHTML = value;
@@ -3522,30 +3552,6 @@ if ('serviceWorker' in navigator) {
     .then(() => { console.log('Service Worker Registered'); });
 }
 
-function toggle_dark() {
- const themeUser = (typeof HEAD_CONFIG !== 'undefined' && HEAD_CONFIG.themeUsername)
-   ? HEAD_CONFIG.themeUsername
-   : ((typeof HEAD_CONFIG !== 'undefined' && HEAD_CONFIG.publicShare)
-      ? 'ratel-public-share' : (typeof username !== 'undefined' ? username : ''));
- if (typeof themeUser !== 'string' || !themeUser.trim()) return;
- document.querySelector('html').style.transition = ".2s";
- switch (localStorage.getItem(`${themeUser}-theme`)) {
-  case null:
-  case "default":
-   localStorage.setItem(`${themeUser}-theme`, "dark");
-   let head = document.getElementsByTagName('head')[0];
-   let link = document.createElement('link');
-   link.rel = 'stylesheet';
-   link.href = darkCssUrl;
-   head.appendChild(link);
-  break;
-  case "dark":
-   localStorage.setItem(`${themeUser}-theme`, "default");
-   let lNode = document.querySelector(`link[href*="${darkCssUrl}"]`);
-   if (lNode) lNode.remove();
-  break;
- }
-}
 
 function logout() {
  location.href='/logout';
@@ -4082,7 +4088,7 @@ function markActiveSess() {
         if (item.textContent.includes(localization.key['get.sess.active'])) {
             item.innerHTML = item.innerHTML.replace(
                 localization.key['get.sess.active'],
-                `<span style="color: #961911;">${localization.key['get.sess.active']}</span>`
+                `<span style="color: var(--theme-accent);">${localization.key['get.sess.active']}</span>`
             );
         }
     });
@@ -4704,7 +4710,7 @@ let redDialog = {
     options: {
         zIndex: 10000,
         overlayBackground: 'rgba(0,0,0,.7)',
-        titleColor: 'red',
+        titleColor: 'var(--theme-danger)',
         btnPosition: 'right',
         top: '50%',
         right: '50%',
@@ -4764,13 +4770,13 @@ let redDialog = {
             top: ${options.top};
             right: ${options.right};
             transform: translate(50%, -50%);
-            background: white;
+            background: var(--theme-surface);
             border-radius: 5px;
             z-index: ${options.zIndex};
             transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.3s ease;`;
 
         dialogDiv.innerHTML = `
-            <div id="redDialog_title" style="min-height: 26px;border-bottom:1px solid #ccc;color:${options.titleColor};cursor:pointer;">${options.title}</div>
+            <div id="redDialog_title" style="min-height: 26px;border-bottom:1px solid var(--theme-line-strong);color:${options.titleColor};cursor:pointer;">${options.title}</div>
             <p id="dialogText" style="text-align: left;padding: 14px 10px;width: 100%;margin: 0;font-size: 13px;max-width:280px">${options.message}</p>
         `;
 

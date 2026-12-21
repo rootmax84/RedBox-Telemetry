@@ -41,7 +41,7 @@ include_once __DIR__ . '/src/head.php';
       <li role="none">
         <button class="menu-item" role="menuitem" tabindex="-1"
           <?php if(isset($_GET['action']) && $_GET['action'] == 'reg'): ?>
-            style="color:#961911"
+            style="color:var(--theme-accent)"
           <?php else: ?>
             onclick="location.href='/admin/users?action=reg'"
           <?php endif; ?>
@@ -53,7 +53,7 @@ include_once __DIR__ . '/src/head.php';
       <li role="none">
         <button class="menu-item" role="menuitem" tabindex="-1"
           <?php if(isset($_GET['action']) && $_GET['action'] == 'edit'): ?>
-            style="color:#961911"
+            style="color:var(--theme-accent)"
           <?php else: ?>
             onclick="location.href='/admin/users?action=edit'"
           <?php endif; ?>
@@ -65,7 +65,7 @@ include_once __DIR__ . '/src/head.php';
       <li role="none">
         <button class="menu-item" role="menuitem" tabindex="-1"
           <?php if(isset($_GET['action']) && $_GET['action'] == 'del'): ?>
-            style="color:#961911"
+            style="color:var(--theme-accent)"
           <?php else: ?>
             onclick="location.href='/admin/users?action=del'"
           <?php endif; ?>
@@ -77,7 +77,7 @@ include_once __DIR__ . '/src/head.php';
       <li role="none">
         <button class="menu-item" role="menuitem" tabindex="-1"
           <?php if(isset($_GET['action']) && $_GET['action'] == 'trunc'): ?>
-            style="color:#961911"
+            style="color:var(--theme-accent)"
           <?php else: ?>
             onclick="location.href='/admin/users?action=trunc'"
           <?php endif; ?>

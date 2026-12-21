@@ -29,7 +29,7 @@ class Localization {
                 this.translations = translations;
                 this.updateContent();
                 // Refresh older caches after the UX update, while retaining offline translations.
-                if (['menu.label', 'import.incomplete'].some(key => !translations[key])) {
+                if (['menu.label', 'theme.toggle', 'import.incomplete'].some(key => !translations[key])) {
                     await this.fetchAndCacheTranslations();
                 }
             } else {

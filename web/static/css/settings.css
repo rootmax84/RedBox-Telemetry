@@ -16,7 +16,7 @@ html.settings-document body { min-width: 0; }
    Only center the label in the vertical layout. */
 .settings-page .settings-tabs { margin: 0; }
 .settings-page .settings-tabs .tab:focus-visible {
-    outline: 2px solid #961911;
+    outline: 2px solid var(--theme-brand);
     outline-offset: -3px;
     z-index: 1;
 }
@@ -69,9 +69,9 @@ html.settings-document body { min-width: 0; }
 .settings-page .settings-card h4 {
     margin: 20px 0 15px;
     padding: 0 0 10px;
-    color: #333;
+    color: var(--theme-text);
     font-size: 16px;
-    border-bottom: 1px solid #eee;
+    border-bottom: 1px solid var(--theme-line-soft);
 }
 .settings-page .settings-card h6 {
     margin: 0 0 16px;
@@ -136,8 +136,8 @@ html.settings-document body { min-width: 0; }
 .settings-page .settings-notice {
     margin: 20px 0 0;
     padding: 12px 15px;
-    background: #f4f4f4;
-    border-left: 3px solid #3993c1;
+    background: var(--theme-surface-subtle);
+    border-left: 3px solid var(--theme-info);
     border-radius: 10px;
     line-height: 1.45;
 }
@@ -145,7 +145,7 @@ html.settings-document body { min-width: 0; }
 .settings-page .mcp-secret .mcp-copy-token .mcp-copied-icon { display: none; }
 .settings-page .mcp-secret .mcp-copy-token.is-copied .mcp-copy-icon { display: none; }
 .settings-page .mcp-secret .mcp-copy-token.is-copied .mcp-copied-icon { display: block; }
-.settings-page .mcp-secret { border-left-color: #3993c1; }
+.settings-page .mcp-secret { border-left-color: var(--theme-info); }
 /* Narrow screens: maintain a single table row per setting but put the label
    above its control, preventing long translations from crushing selects. */
 @media screen and (max-width: 560px) {
@@ -163,7 +163,7 @@ html.settings-document body { min-width: 0; }
     }
     .settings-page .settings-form-table td.setting-value {
         padding: 3px 10px 9px;
-        border-bottom: 1px solid #cbcbcb;
+        border-bottom: 1px solid var(--theme-line-strong);
     }
     .settings-page .settings-form-table tr:last-child td.setting-value { border-bottom: 0; }
 }

@@ -25,20 +25,38 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }, 100);
 
-    const tabs = document.querySelectorAll('.tab');
-    const tabContents = document.querySelectorAll('.tab-content');
+    // Like /settings, keep the active tab in the current URL so reloads,
+    // direct links and browser Back/Forward restore the same view.
+    const tabs = Array.from(document.querySelectorAll('.container-remote .tabs .tab[data-tab]'));
+    const panels = new Map(tabs.map(tab => [tab.dataset.tab, document.getElementById(tab.dataset.tab)]));
+    const defaultTab = 'boost';
 
-    tabs.forEach(tab => {
-        tab.addEventListener('click', () => {
-            const tabId = tab.getAttribute('data-tab');
+    function tabFromUrl() {
+        const requested = new URLSearchParams(window.location.search).get('tab');
+        return panels.get(requested) ? requested : defaultTab;
+    }
 
-            tabs.forEach(t => t.classList.remove('active'));
-            tabContents.forEach(tc => tc.classList.remove('active'));
+    function activateTab(id, updateHistory = false) {
+        if (!panels.get(id)) return;
 
-            tab.classList.add('active');
-            document.getElementById(tabId).classList.add('active');
-        });
-    });
+        for (const tab of tabs) {
+            const active = tab.dataset.tab === id;
+            tab.classList.toggle('active', active);
+            panels.get(tab.dataset.tab)?.classList.toggle('active', active);
+        }
+
+        if (updateHistory) {
+            const url = new URL(window.location.href);
+            // Preserve all other parameters, including u and sig on shared links.
+            if (id === defaultTab) url.searchParams.delete('tab');
+            else url.searchParams.set('tab', id);
+            if (url.href !== window.location.href) window.history.pushState(null, '', url);
+        }
+    }
+
+    tabs.forEach(tab => tab.addEventListener('click', () => activateTab(tab.dataset.tab, true)));
+    window.addEventListener('popstate', () => activateTab(tabFromUrl()));
+    activateTab(tabFromUrl());
 
     if (REMOTE_CONFIG.hasUid) {
         const langSwitch   = document.getElementById('lang-switch');

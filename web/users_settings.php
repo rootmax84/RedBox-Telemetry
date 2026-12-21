@@ -104,7 +104,7 @@
         </button>
       </li>
       <li role="none">
-        <button class="menu-item" role="menuitem" tabindex="-1" style="color:#961911">
+        <button class="menu-item" role="menuitem" tabindex="-1" style="color:var(--theme-accent)">
           <span class="icon" id="settings-img"></span>
           <span l10n="func.settings"></span>
         </button>
@@ -154,7 +154,7 @@
       <div class="settings-group">
 <div class="card-remote settings-card">
              <h4 l10n="user.set.title"></h4>
-             <h6 style="color:#777" l10n="user.set.label"></h6>
+             <h6 style="color:var(--theme-muted)" l10n="user.set.label"></h6>
 		<form method="POST" action="/settings/save" onsubmit="return submitForm(this);">
 		    <table class="remote-table remote-table-horizontal settings-form-table" role="none">
                 <tbody>
@@ -237,7 +237,7 @@
       <div class="settings-group">
 <div class="card-remote settings-card">
              <h4 l10n="user.tg.title"></h4>
-             <h6 style="color:#777" l10n="user.tg.label"></h6>
+             <h6 style="color:var(--theme-muted)" l10n="user.tg.label"></h6>
 		<form method="POST" action="/settings/save" onsubmit="return submitForm(this);">
 		<table class="remote-table remote-table-horizontal settings-form-table" role="none">
                 <tbody>
@@ -262,7 +262,7 @@
       <div class="settings-group">
 <div class="card-remote settings-card">
              <h4 l10n="share.sec.title"></h4>
-             <h6 style="color:#777" l10n="share.sec.label"></h6>
+             <h6 style="color:var(--theme-muted)" l10n="share.sec.label"></h6>
 		<form method="POST" action="/settings/save" onsubmit="return submitForm(this);">
 		 <input class="form-control" type="text" name="share_secret" value="1" style="display:none">
 		 <div class="cntr"><button class="btn btn-info btn-sm" type="submit" l10n="btn.renew"></button></div>
@@ -271,7 +271,7 @@
 
 <div class="card-remote settings-card">
              <h4 l10n="user.pwd.title"></h4>
-             <h6 style="color:#777" l10n="user.pwd.label"></h6>
+             <h6 style="color:var(--theme-muted)" l10n="user.pwd.label"></h6>
 		<form method="POST" action="/settings/save" onsubmit="return submitForm(this);">
 		<table class="remote-table remote-table-horizontal settings-form-table" role="none">
                 <tbody>

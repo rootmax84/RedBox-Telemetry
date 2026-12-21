@@ -19,11 +19,11 @@ td {
 }
 
 tr:nth-child(even) {
-  background-color: #dddddd;
+  background-color: var(--theme-stripe-strong);
 }
 
 tbody tr:hover {
-  background: #9619111c;
+  background: var(--theme-accent-soft);
   cursor: pointer;
 }
 

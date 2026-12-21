@@ -1,11 +1,11 @@
 /* MCP uses the same settings-container/settings-unit/hr layout as /settings. */
 .mcp-settings { padding-bottom: 35px; }
 .mcp-settings .settings-unit { min-width: 0; }
-.mcp-settings .mcp-description { color: #777; line-height: 1.5; overflow-wrap: anywhere; }
+.mcp-settings .mcp-description { color: var(--theme-muted); line-height: 1.5; overflow-wrap: anywhere; }
 .mcp-settings h4 { margin-bottom: 10px; }
 .mcp-settings p { overflow-wrap: anywhere; }
 .mcp-settings .mcp-wide { width: min(1060px, 94%); }
-.mcp-settings .mcp-alert { border-left: 3px solid #3993c1; padding: 10px 12px; margin: 14px 0; }
+.mcp-settings .mcp-alert { border-left: 3px solid var(--theme-info); padding: 10px 12px; margin: 14px 0; }
 .mcp-settings .mcp-token-field {
   position: relative;
   width: 100%;
@@ -59,7 +59,7 @@
   margin: 18px 0;
   padding: 12px 16px 14px;
   border-width: 3px;
-  border-color: #dddddd;
+  border-color: var(--theme-line);
   border-radius: 5px;
   border-style: dashed;
 }

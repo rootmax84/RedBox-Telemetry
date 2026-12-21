@@ -20,8 +20,22 @@ $head_theme_username = $is_public_share
 $head_host = htmlspecialchars($_SERVER['HTTP_HOST'] ?? '', ENT_QUOTES, 'UTF-8');
 ?>
 <!DOCTYPE html>
-<html<?php if (!empty($settings_unified_page)) echo ' class="settings-document"'; ?>>
+<html data-theme="light"<?php if (!empty($settings_unified_page)) echo ' class="settings-document"'; ?>>
 <head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#e6e6e6">
+<script>
+window.HEAD_CONFIG = <?php echo json_encode([
+    'l10nTime'   => $l10n_time,
+    'username'   => $head_username,
+    'themeUsername' => $head_theme_username,
+    'publicShare' => $is_public_share,
+    'torqueUser' => !$is_public_share && isset($_SESSION['torque_user']),
+    'authPoll'   => !$is_public_share && !is_maintenance()
+                    && isset($_SESSION['torque_user']),
+], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+</script>
+<script src="<?php echo version_url('/static/js/theme.js'); ?>"></script>
 <script>
 document.documentElement.classList.add('choices-pending');
 <?php if (!empty($session_id) && ($is_public_share || !isset($_SESSION['admin']))) { ?>
@@ -43,8 +57,6 @@ document.documentElement.classList.add('session-initial-loading');
 <meta name="csrf-token" content="<?php echo generate_csrf_token(); ?>">
 <meta name="csrf-token-expiry" content="<?php echo $_SESSION['csrf_token_time'] + 3300; ?>">
 <?php endif; ?>
-<meta name="theme-color" content="#1a1a1a">
-<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=0.8">
 <title>RedBox Telemetry</title>
 <meta name="description" content="RedBox Telemetry">
@@ -53,10 +65,7 @@ document.documentElement.classList.add('session-initial-loading');
 <link rel="stylesheet" href="<?php echo escapeHtml(version_url('/static/css/main.css')); ?>">
 <link rel="stylesheet" href="<?php echo escapeHtml(version_url('/static/css/remote.css')); ?>">
 <link rel="stylesheet" href="<?php echo escapeHtml(version_url('/static/css/Control.FullScreen.css')); ?>">
-<?php if (isset($_SESSION['torque_user']) || (defined('RATEL_PUBLIC_SHARE_REQUEST') && RATEL_PUBLIC_SHARE_REQUEST) || isset($_SESSION['admin'])) {?>
-<script>let darkCssUrl = <?php echo js_string(version_url('/static/css/dark.css')); ?>;</script>
-<script src="<?php echo version_url('/static/js/theme.js'); ?>"></script>
-<?php } if (isset($_SESSION['admin']) && !$is_public_share) {?>
+<?php if (isset($_SESSION['admin']) && !$is_public_share) {?>
 <link rel="stylesheet" href="<?php echo escapeHtml(version_url('/static/css/admin.css')); ?>">
 <script src="<?php echo version_url('/static/js/admin.js'); ?>"></script>
 <?php } ?>
@@ -71,17 +80,6 @@ document.documentElement.classList.add('session-initial-loading');
 <script src="<?php echo version_url('/static/js/leaflet.hotline.min.js'); ?>"></script>
 <script src="<?php echo version_url('/static/js/coords.js'); ?>"></script>
 <script src="<?php echo version_url('/static/js/nosleep.js'); ?>"></script>
-<script>
-window.HEAD_CONFIG = <?php echo json_encode([
-    'l10nTime'   => $l10n_time,
-    'username'   => $head_username,
-    'themeUsername' => $head_theme_username,
-    'publicShare' => $is_public_share,
-    'torqueUser' => !$is_public_share && isset($_SESSION['torque_user']),
-    'authPoll'   => !$is_public_share && !is_maintenance()
-                    && isset($_SESSION['torque_user']),
-], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
-</script>
 <script src="<?php echo version_url('/static/js/head.js'); ?>"></script>
 <script src="<?php echo version_url('/static/js/helpers.js'); ?>"></script>
 <?php if (!$is_public_share && isset($_SESSION['torque_user']) && empty($mcp_page_body_overlays)) {

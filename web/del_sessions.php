@@ -130,7 +130,7 @@ if (isset($delsession)) {
         </button>
       </li>
       <li role="none">
-        <button class="menu-item" role="menuitem" tabindex="-1" style="color:#961911">
+        <button class="menu-item" role="menuitem" tabindex="-1" style="color:var(--theme-accent)">
           <span class="icon" id="delMass-img"></span>
           <span l10n="func.multi.del"></span>
         </button>

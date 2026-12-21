@@ -15,8 +15,8 @@
               <div id="theme-switch"></div>
     <?php if (isset($uid)) { ?>
                 <div class="login-lang" id="lang-switch" style="position:absolute;top:10px;right:40px">
-                    <div class="selected-lang" id="selected-lang" style="width:24px;height:24px;color:#5d5d5d"></div>
-                      <ul class="lang-options" id="lang-options" style="background:#fff">
+                    <div class="selected-lang" id="selected-lang" style="width:24px;height:24px;color:var(--theme-icon)"></div>
+                      <ul class="lang-options" id="lang-options" style="background:var(--theme-menu)">
                         <li data-value="en">English</li>
                         <li data-value="ru">Русский</li>
                         <li data-value="es">Español</li>
@@ -88,7 +88,7 @@
         </button>
       </li>
       <li role="none">
-        <button class="menu-item" role="menuitem" tabindex="-1" style="color:#961911">
+        <button class="menu-item" role="menuitem" tabindex="-1" style="color:var(--theme-accent)">
           <span class="icon" id="remote-ra-rbx-img"></span>
           <span l10n="func.remote"></span>
         </button>

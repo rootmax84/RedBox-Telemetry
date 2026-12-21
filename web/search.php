@@ -65,7 +65,7 @@ include_once __DIR__ . '/src/head.php';
         <label for="menu-toggle" class="menu-overlay"></label>
         <ul class="menu-list" role="menu">
           <li role="none">
-            <button class="menu-item" role="menuitem" tabindex="-1"  style="color:#961911">
+            <button class="menu-item" role="menuitem" tabindex="-1"  style="color:var(--theme-accent)">
               <span class="icon" id="search-img"></span>
               <span l10n="search.find"></span>
             </button>

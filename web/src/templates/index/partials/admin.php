@@ -78,9 +78,9 @@ if ($r->num_rows > 0) {
                 // Подсветка при приближении к лимиту
                 $pct = $row['s'] > 0 ? ($session_count / $row['s']) * 100 : 0;
                 if ($pct >= 90) {
-                    $sessionsStyle = " style='color:#c0392b;font-weight:bold'";
+                    $sessionsStyle = " style='color:var(--theme-danger);font-weight:bold'";
                 } elseif ($pct >= 70) {
-                    $sessionsStyle = " style='color:#d68910'";
+                    $sessionsStyle = " style='color:var(--theme-warning)'";
                 }
             }
         }

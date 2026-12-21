@@ -30,7 +30,7 @@
                 series.lines.show = false;
                 series.points.show = false;
                 series.bars.show = false;
-                series.color = '#fff';
+                series.color = 'transparent';
             } else {
                 series._hiddenByLegend = false;
             }
