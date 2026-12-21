@@ -2254,7 +2254,6 @@ input[type="radio"], input[type="range"] { accent-color: var(--theme-brand); }
 }
 :root[data-theme="dark"] .menu-button:focus-visible,
 :root[data-theme="dark"] .btn:focus-visible,
-:root[data-theme="dark"] .form-control:focus-visible,
 :root[data-theme="dark"] input[type="checkbox"]:focus-visible {
   outline: 2px solid var(--theme-focus) !important;
   outline-offset: 2px;
