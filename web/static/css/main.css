@@ -711,15 +711,19 @@ img {
   text-align: left;
   padding-inline-start: 15px;
   max-height: 300px;
-  overflow: overlay;
+  overflow: auto;
 }
 
 .upload-log-btn {
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1em' height='1em' viewBox='0 0 24 24'%3E%3Cg stroke='%23000' stroke-linecap='round' stroke-linejoin='round' stroke-width='2'%3E%3Cpath fill='none' stroke-dasharray='14' stroke-dashoffset='14' d='M6 19h12'%3E%3Canimate fill='freeze' attributeName='stroke-dashoffset' dur='0.4s' values='14;0'/%3E%3C/path%3E%3Cpath fill='%23000' d='M12 15 h2 v-6 h2.5 L12 4.5M12 15 h-2 v-6 h-2.5 L12 4.5'%3E%3Canimate attributeName='d' calcMode='linear' dur='1.5s' keyTimes='0;0.7;1' repeatCount='indefinite' values='M12 15 h2 v-6 h2.5 L12 4.5M12 15 h-2 v-6 h-2.5 L12 4.5;M12 15 h2 v-3 h2.5 L12 7.5M12 15 h-2 v-3 h-2.5 L12 7.5;M12 15 h2 v-6 h2.5 L12 4.5M12 15 h-2 v-6 h-2.5 L12 4.5'/%3E%3C/path%3E%3C/g%3E%3C/svg%3E");
+  --svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1em' height='1em' viewBox='0 0 24 24'%3E%3Cg stroke='%23000' stroke-linecap='round' stroke-linejoin='round' stroke-width='2'%3E%3Cpath fill='none' stroke-dasharray='14' stroke-dashoffset='14' d='M6 19h12'%3E%3Canimate fill='freeze' attributeName='stroke-dashoffset' dur='0.4s' values='14;0'/%3E%3C/path%3E%3Cpath fill='%23000' d='M12 15 h2 v-6 h2.5 L12 4.5M12 15 h-2 v-6 h-2.5 L12 4.5'%3E%3Canimate attributeName='d' calcMode='linear' dur='1.5s' keyTimes='0;0.7;1' repeatCount='indefinite' values='M12 15 h2 v-6 h2.5 L12 4.5M12 15 h-2 v-6 h-2.5 L12 4.5;M12 15 h2 v-3 h2.5 L12 7.5M12 15 h-2 v-3 h-2.5 L12 7.5;M12 15 h2 v-6 h2.5 L12 4.5M12 15 h-2 v-6 h-2.5 L12 4.5'/%3E%3C/path%3E%3C/g%3E%3C/svg%3E");
+  -webkit-mask-image: var(--svg);
+  mask-image: var(--svg);
   -webkit-mask-position: center;
+  mask-position: center;
   -webkit-mask-repeat: no-repeat;
-  -webkit-mask-size: contain;
+  mask-repeat: no-repeat;
   -webkit-mask-size: cover;
+  mask-size: cover;
   background-color: #777;
   margin-left: 15px;
   display: none;
@@ -773,7 +777,9 @@ img {
   display: -webkit-flex;
   -webkit-flex-flow: row wrap;
   display: -ms-flexbox;
+  display: flex;
   -ms-flex-flow: row wrap;
+  flex-flow: row wrap;
   -ms-align-content: flex-start;
   -webkit-align-content: flex-start;
   align-content: flex-start;
@@ -2110,14 +2116,18 @@ html.session-initial-loading .fetch-data {
 }
 .stream-panel #data:focus-visible { outline: 1px solid var(--stream-scroll-hover); outline-offset: 2px; }
 .stream-panel .live-data { border-collapse: separate; border-spacing: 0; }
-.stream-panel .live-data thead th {
+/* Clip one sticky header group instead of relying on rounded table-cell
+   backgrounds, which Gecko can paint outside the rounded corners. */
+.stream-panel .live-data thead {
   position: sticky; top: 0; z-index: 2;
+  clip-path: inset(0 round 5px 5px 0 0);
+}
+.stream-panel .live-data thead th {
   background: var(--stream-header-bg);
   border-bottom: 0;
   box-shadow: inset 0 -2px var(--stream-header-rule);
 }
-.stream-panel .live-data thead th:first-child { border-top-left-radius: 5px; }
-.stream-panel .live-data thead th:last-child { border-top-right-radius: 5px; }
+.stream-panel #stream > tr[hidden] { display: none; }
 /* Apply only when all data rows do not fit the available stream height. */
 .stream-panel.stream-compact .live-data tbody td { padding-top: 5px; padding-bottom: 5px; }
 /* Keep the last-record badge away from the rule of the preceding PID row. */
@@ -2143,15 +2153,24 @@ html.session-initial-loading .fetch-data {
     scrollbar-color: var(--stream-scroll-thumb) var(--stream-scroll-track);
     scrollbar-gutter: stable;
   }
-  /* Table height is a minimum: overflowing rows retain their natural size. */
-  .session-workspace.stream-enabled > .stream-panel .live-data { height: 100%; }
-  .session-workspace.stream-enabled > .stream-panel .live-data thead,
-  .session-workspace.stream-enabled > .stream-panel .live-data tbody > tr:last-child { height: 1px; }
+  /* Keep the native table at its intrinsic height. Explicitly distribute
+     spare viewport height over metric cells, avoiding engine-specific table
+     height distribution (and leaving colspan status rows at natural height). */
+  .session-workspace.stream-enabled > .stream-panel {
+    --stream-metric-padding: 8px;
+  }
+  .session-workspace.stream-enabled > .stream-panel.stream-compact {
+    --stream-metric-padding: 5px;
+  }
+  .session-workspace.stream-enabled > .stream-panel #stream > tr:not([hidden]) > td:not([colspan]) {
+    padding-top: calc(var(--stream-metric-padding) + var(--stream-row-extra, 0px));
+    padding-bottom: calc(var(--stream-metric-padding) + var(--stream-row-extra, 0px));
+  }
   .session-workspace.stream-enabled > .stream-panel .live-data td { vertical-align: middle; }
 }
 /* Fullscreen map: the header scrolls with the metrics instead of covering them.
    Keep the sticky header in the regular Stream side column. */
-.stream-panel.stream-map-overlay .live-data thead th {
+.stream-panel.stream-map-overlay .live-data thead {
   position: static;
   z-index: auto;
 }

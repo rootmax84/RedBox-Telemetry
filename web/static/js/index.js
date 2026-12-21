@@ -319,34 +319,44 @@ function syncStreamLastRecord() {
     }
 }
 
-// Only side-by-side Stream and the fullscreen-map overlay have a height limit.
-// Compact their rows if needed; the bottom table always keeps its full height.
+// Compact the height-limited views if needed and distribute spare height in
+// the desktop side column. Keep natural table layout so hidden GPS rows,
+// wrapped metric names and the sticky header behave consistently in Gecko.
 function updateStreamDensity() {
     const panel = document.getElementById('stream-panel');
     const viewport = document.getElementById('data');
-    if (!panel || !viewport || panel.hidden || !stream) return;
+    const table = viewport && viewport.querySelector('.live-data');
+    if (!panel || !table || panel.hidden || !stream) return;
     const workspace = document.querySelector('.session-workspace');
-    const page = document.querySelector('.session-page');
-    const canUseSliderSlot = workspace && page &&
-        workspace.classList.contains('stream-enabled') &&
-        workspace.classList.contains('stream-has-last-record') &&
-        !streamMapFullscreen && page.clientWidth >= 1280;
+    // Match the actual container-query layout, not page.clientWidth (which
+    // includes padding and can disagree around the 1280px breakpoint).
+    const sideColumn = !streamMapFullscreen && getComputedStyle(viewport).position === 'absolute';
+    const canUseSliderSlot = sideColumn && workspace &&
+        workspace.classList.contains('stream-has-last-record');
 
     panel.classList.remove('stream-compact');
-    // Only the side column or fullscreen-map overlay has a height limit.
-    // The table below the chart must keep its natural height and let the page scroll.
-    const constrained = streamMapFullscreen || !!(workspace &&
-        workspace.classList.contains('stream-enabled') && page && page.clientWidth >= 1280);
-    if (!constrained) {
-        if (workspace) workspace.classList.remove('stream-record-at-slider');
-        return;
-    }
-    // The last-record badge belongs in the slider slot whenever Stream is in
-    // its side column, regardless of whether its table needs a scrollbar.
-    // Overflow must affect only the density/scrolling of live-data rows.
+    panel.style.removeProperty('--stream-row-extra');
     if (workspace) workspace.classList.toggle('stream-record-at-slider', !!canUseSliderSlot);
+
+    // In stacked mode, let the page scroll normally. Fullscreen keeps its
+    // existing compact/scroll behavior without stretching a table over the map.
+    if (!sideColumn && !streamMapFullscreen) return;
     if (viewport.scrollHeight > viewport.clientHeight + 1) {
         panel.classList.add('stream-compact');
+    }
+    if (!sideColumn) return;
+
+    // Status/loading badges have a single colspan cell; hidden GPS rows are
+    // consumed elsewhere and must never take up space in the visible table.
+    const metricRows = Array.from(table.tBodies[0].rows).filter(row =>
+        !row.hidden && row.cells.length > 1 && !row.cells[0].hasAttribute('colspan')
+    );
+    const spare = viewport.clientHeight - table.getBoundingClientRect().height;
+    if (metricRows.length && spare > 1) {
+        // Allow half a pixel of rounding tolerance and distribute the rest
+        // at subpixel precision, without introducing a redundant scrollbar.
+        const extra = Math.floor((spare - 0.5) * 64 / (metricRows.length * 2)) / 64;
+        panel.style.setProperty('--stream-row-extra', `${extra}px`);
     }
 }
 
