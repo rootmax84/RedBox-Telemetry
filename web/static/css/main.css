@@ -117,7 +117,7 @@
   --theme-chart-label: #b3b8c0;
   --theme-chart-grid: #3d4148;
   --theme-chart-guide: rgba(226,230,235,.55);
-  --theme-timeline-range: var(--theme-surface-muted);
+  --theme-timeline-range: #292b30;
   --theme-sparkline-fill: #304563;
   --theme-sparkline-stroke: #8bb7ff;
   --theme-scroll-track: #282a2e;
@@ -320,7 +320,6 @@ html,body {
 
 .ui-widget-content {
   border: 1px solid var(--theme-line);
-  background: var(--theme-surface);
   color: var(--theme-text);
 }
 
@@ -1433,11 +1432,6 @@ input[type="checkbox"]:disabled:checked::after {
    The unselected track and handles retain their existing styles. */
 #slider-range11 .ui-slider-range {
   background: var(--timeline-fill, var(--theme-timeline-range));
-}
-
-.ui-widget-header {
-  background: var(--theme-surface);
-  background: linear-gradient(180deg, var(--theme-surface) 0%, var(--theme-surface-muted) 100%);
 }
 
 .form-control {
