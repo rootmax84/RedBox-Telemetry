@@ -615,6 +615,7 @@ function doPlot(position) {
             mode: "time",
             timezone: "browser",
             axisLabel: ' ',
+            tickLabelGap: 8,
             tickFormatter: function(val, axis) {
                 // The X axis is compressed; clock labels MUST come from the
                 // original session timestamps, never from compressed X values.

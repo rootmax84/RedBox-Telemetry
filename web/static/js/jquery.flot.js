@@ -525,6 +525,7 @@ Licensed under the MIT license.
                     autoscaleMargin: null, // margin in % to add if auto-setting min/max
                     ticks: null, // either [1, 3] or [[1, "a"], 3] or (fn: axis info -> ticks) or app. number of ticks for auto-ticks
                     tickFormatter: null, // fn: number -> string
+                    tickLabelGap: null, // minimum horizontal gap (px); null keeps all labels
                     labelWidth: null, // size of tick labels in pixels
                     labelHeight: null,
                     reserveSpace: null, // whether to reserve space even if axis isn't shown
@@ -1404,6 +1405,11 @@ Licensed under the MIT license.
                 axis.c2p = function (c) { return it(m + c / s); };
         }
 
+        function avoidOverlappingTickLabels(axis) {
+            var gap = axis.options.tickLabelGap;
+            return axis.direction === "x" && typeof gap === "number" && isFinite(gap) && gap >= 0;
+        }
+
         function measureTickLabels(axis) {
 
             var opts = axis.options,
@@ -1414,6 +1420,14 @@ Licensed under the MIT license.
                 legacyStyles = axis.direction + "Axis " + axis.direction + axis.n + "Axis",
                 layer = "flot-" + axis.direction + "-axis flot-" + axis.direction + axis.n + "-axis " + legacyStyles,
                 font = opts.font || "flot-tick-label tickLabel";
+
+            // Time labels can contain seconds, milliseconds, dates and AM/PM.
+            // Measure their natural single-line width, not the artificially
+            // constrained width of a slot estimated from the tick count.
+            if (avoidOverlappingTickLabels(axis)) {
+                maxWidth = null;
+                surface.getTextLayer(layer).css("white-space", "nowrap");
+            }
 
             for (var i = 0; i < ticks.length; ++i) {
 
@@ -2425,6 +2439,8 @@ Licensed under the MIT license.
                     legacyStyles = axis.direction + "Axis " + axis.direction + axis.n + "Axis",
                     layer = "flot-" + axis.direction + "-axis flot-" + axis.direction + axis.n + "-axis " + legacyStyles,
                     font = axis.options.font || "flot-tick-label tickLabel",
+                    avoidOverlap = avoidOverlappingTickLabels(axis),
+                    lastLabelRight = -Infinity,
                     tick, x, y, halign, valign;
 
                 // Remove text before checking for axis.show and ticks.length;
@@ -2445,6 +2461,20 @@ Licensed under the MIT license.
                     if (axis.direction == "x") {
                         halign = "center";
                         x = plotOffset.left + axis.p2c(tick.v);
+
+                        if (avoidOverlap) {
+                            // Axis transforms and margins are final here. Keep
+                            // the original ticks/grid, drawing only labels
+                            // whose actual pixel bounds fit with a clear gap.
+                            var info = surface.getTextInfo(layer, tick.label, font, null, null),
+                                left = Math.round(x - info.width / 2),
+                                right = left + info.width;
+                            if (left < 0 || right > surface.width ||
+                                left < lastLabelRight + axis.options.tickLabelGap)
+                                continue;
+                            lastLabelRight = right;
+                        }
+
                         if (axis.position == "bottom") {
                             y = box.top + box.padding;
                         } else {
