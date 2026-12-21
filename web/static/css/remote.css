@@ -37,7 +37,7 @@
 }
 
 .tab.active {
-    background-color: var(--theme-surface);
+    background-color: var(--theme-accent-soft);
     border-bottom: 3px solid var(--theme-accent-border);
     color: var(--theme-accent);
 }
