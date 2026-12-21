@@ -42,6 +42,12 @@
     color: var(--theme-accent);
 }
 
+/* Keep the active tab visibly distinct without recoloring all card borders. */
+:root[data-theme="dark"] .tab.active {
+    --theme-accent-border: var(--theme-accent);
+    background-color: var(--theme-accent-soft);
+}
+
 .tab::before {
     content: '';
     width: 16px;
@@ -125,6 +131,17 @@
     margin-bottom: 20px;
     border: 1px dashed var(--theme-line-dashed);
     border-left: 3px solid var(--theme-accent-border);
+}
+
+/* RedManage uses a continuous card surface and thin row separators. */
+:root[data-theme="dark"] .card-remote {
+    --theme-stripe: var(--theme-surface);
+    --theme-stripe-strong: var(--theme-surface); /* The admin stylesheet also stripes even rows. */
+    --theme-line-dashed: #333536;
+}
+
+:root[data-theme="dark"] .card-remote .remote-table {
+    color: var(--theme-text-secondary);
 }
 
 .card-remote h1 {
@@ -277,7 +294,7 @@
 }
 
 :root[data-theme="dark"] .value-button:is(.decrease, .increase)::before {
-    background-color: var(--theme-text);
+    background-color: var(--theme-text-secondary);
 }
 
 .value-button.decrease {
@@ -294,6 +311,15 @@
     background-color: var(--theme-surface-muted);
     margin-left: -6px;
     border-left: none;
+}
+
+:root[data-theme="dark"] .value-button:is(.decrease, .increase) {
+    background-color: var(--theme-surface);
+    border-color: var(--theme-field-border);
+}
+
+:root[data-theme="dark"] .value-button:is(.decrease, .increase):hover {
+    background-color: var(--theme-surface-hover);
 }
 
 .inc-dec input {
@@ -360,6 +386,25 @@ input:checked + .slider:before {
 
 .remote-button:hover {
     background-color: var(--theme-surface-hover);
+}
+
+:root[data-theme="dark"] select.remote-button {
+    background-color: var(--theme-field);
+    border-color: var(--theme-field-border);
+    color: var(--theme-text);
+}
+
+:root[data-theme="dark"] select.remote-button:hover:not(:disabled) {
+    background-color: var(--theme-surface-hover);
+}
+
+:root[data-theme="dark"] select.remote-button:focus {
+    border-color: var(--theme-focus);
+}
+
+:root[data-theme="dark"] select.remote-button:disabled {
+    background-color: var(--theme-control-disabled);
+    color: var(--theme-muted);
 }
 
 .button-primary {

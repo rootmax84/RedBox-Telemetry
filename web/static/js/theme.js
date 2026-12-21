@@ -27,7 +27,7 @@
         const changed = root.dataset.theme !== theme;
         root.dataset.theme = theme;
         const meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.content = theme === 'dark' ? '#292b30' : '#e6e6e6';
+        if (meta) meta.content = theme === 'dark' ? '#252728' : '#e6e6e6';
         syncSwitch();
         if (notify && changed) {
             document.dispatchEvent(new CustomEvent('redbox:themechange', { detail: { theme } }));

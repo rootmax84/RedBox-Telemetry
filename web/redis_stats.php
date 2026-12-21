@@ -1195,13 +1195,15 @@ function rs_badge(int|string $v, int $warnAt, int $errAt, string $suffix = ''): 
 }
 
 [data-theme="dark"] {
-    --bg: #1a1a1c;
-    --fg: #e8e8ec;
-    --sub: #9a9aa0;
-    --dim: #86868b;
+    color-scheme: dark;
+    --bg: #17191a;
+    --fg: #d2d4d6;
+    --sub: #aeb0b2;
+    --dim: #909294;
+    --link: #cf7770;
 
-    --card-bg: #26262a;
-    --card-border: #35353a;
+    --card-bg: #1e2021;
+    --card-border: #333536;
     --card-shadow: none;
     --card-err-bg: #3a1f1f;
     --card-err-border: #843029;
@@ -1212,22 +1214,22 @@ function rs_badge(int|string $v, int $warnAt, int $errAt, string $suffix = ''): 
     --err-inline: #ff9d9d;
     --error-cell: #ff9d9d;
 
-    --table-th-bg: #2e2e33;
-    --table-th-fg: #9a9aa0;
-    --table-border: #35353a;
-    --table-hover: #2e2e33;
+    --table-th-bg: #252728;
+    --table-th-fg: #aeb0b2;
+    --table-border: #36383a;
+    --table-hover: #2f3132;
 
     --badge-ok-bg: #0a3a1a;       --badge-ok-fg: #7dffa0;
     --badge-warn-bg: #3a2e0a;     --badge-warn-fg: #ffd76e;
     --badge-err-bg: #3a0a0a;      --badge-err-fg: #ff9d9d;
-    --badge-neutral-bg: #35353a;  --badge-neutral-fg: #b0b0b5;
+    --badge-neutral-bg: #292b2c;  --badge-neutral-fg: #aeb0b2;
 
-    --btn-bg: #2e2e33;            --btn-fg: #e8e8ec;        --btn-border: #4a4a50;
-    --btn-hover-bg: #35353a;
+    --btn-bg: #252728;            --btn-fg: #d2d4d6;        --btn-border: #565859;
+    --btn-hover-bg: #2f3132;
     --btn-danger-bg: #3a1a1d;     --btn-danger-fg: #ff9d9d; --btn-danger-border: #843029;
     --btn-danger-hover-bg: #4a2020;
 
-    --input-bg: #2e2e33;          --input-fg: #e8e8ec;      --input-border: #4a4a50;
+    --input-bg: #131517;          --input-fg: #d2d4d6;      --input-border: #565859;
 }
 
 body {
