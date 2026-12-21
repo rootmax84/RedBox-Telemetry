@@ -2278,6 +2278,7 @@ let lastHeatCoord = null;
 let initMapLeaflet = () => {
     let osm = new L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
+        className: 'map-tile',
         attribution: '© OpenStreetMap'
     });
 

@@ -64,6 +64,7 @@
   --theme-overlay-scroll-thumb: rgba(70,70,70,.42);
   --theme-overlay-scroll-hover: rgba(70,70,70,.68);
   --theme-sticky-fade: rgba(255,255,255,0);
+  --map-tiles-filter: none;
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
@@ -125,6 +126,7 @@
   --theme-overlay-scroll-thumb: rgba(190,195,205,.40);
   --theme-overlay-scroll-hover: rgba(190,195,205,.65);
   --theme-sticky-fade: rgba(24,25,27,0);
+  --map-tiles-filter: brightness(0.6) invert(1) contrast(3) hue-rotate(200deg) saturate(0.5) brightness(0.7);
 }
 
 html.choices-pending select {
@@ -774,6 +776,10 @@ img {
   height: 310px;
   z-index: 1;
   border-radius: 5px;
+}
+
+.map-tile {
+  filter:var(--map-tiles-filter, none);
 }
 
 @media screen and (min-width: 55em) {
