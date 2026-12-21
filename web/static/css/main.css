@@ -488,6 +488,10 @@ body::-webkit-scrollbar {
   display: none;
 }
 
+html, body {
+  scrollbar-width: none;
+}
+
 @font-face {
   font-family: 'FontAwesome';
   src: url("./awesome.woff2");
