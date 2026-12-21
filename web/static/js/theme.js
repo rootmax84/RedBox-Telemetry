@@ -5,7 +5,8 @@
     const root = document.documentElement;
     const cfg = window.HEAD_CONFIG || {};
     const user = cfg.publicShare ? 'ratel-public-share' : (cfg.themeUsername || cfg.username);
-    const key = typeof user === 'string' && user.trim() ? `${user}-theme` : null;
+    // A force-light page must not read, write or react to any saved theme.
+    const key = !cfg.forceLightTheme && typeof user === 'string' && user.trim() ? `${user}-theme` : null;
     const normalize = value => String(value || '').includes('dark') ? 'dark' : 'light';
 
     function savedTheme() {

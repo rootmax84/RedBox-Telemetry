@@ -29,6 +29,7 @@ window.HEAD_CONFIG = <?php echo json_encode([
     'l10nTime'   => $l10n_time,
     'username'   => $head_username,
     'themeUsername' => $head_theme_username,
+    'forceLightTheme' => !empty($head_force_light_theme),
     'publicShare' => $is_public_share,
     'torqueUser' => !$is_public_share && isset($_SESSION['torque_user']),
     'authPoll'   => !$is_public_share && !is_maintenance()

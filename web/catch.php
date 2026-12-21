@@ -17,6 +17,8 @@ if ($c !== '') {
     http_response_code(204);
 }
 
+// Error pages always use the light palette, regardless of the viewer's session.
+$head_force_light_theme = true;
 include_once __DIR__ . '/src/head.php';
 ?>
 <body style="display:flex; justify-content:center; align-items:center; height:100vh">
