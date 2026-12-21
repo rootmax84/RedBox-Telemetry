@@ -2123,9 +2123,8 @@ html.session-initial-loading .fetch-data {
   clip-path: inset(0 round 5px 5px 0 0);
 }
 .stream-panel .live-data thead th {
-  background: var(--stream-header-bg);
+  background: linear-gradient(180deg, var(--theme-page) 85%, var(--theme-sticky-fade) 100%);
   border-bottom: 0;
-  box-shadow: inset 0 -2px var(--stream-header-rule);
 }
 .stream-panel #stream > tr[hidden] { display: none; }
 /* Apply only when all data rows do not fit the available stream height. */
