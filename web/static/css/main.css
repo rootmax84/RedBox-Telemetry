@@ -1972,7 +1972,6 @@ html.session-initial-loading #session-initial-loader {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--session-loading-background, var(--theme-surface));
   pointer-events: auto;
 }
 .session-initial-spinner {
@@ -2248,7 +2247,6 @@ input[type="radio"], input[type="range"] { accent-color: var(--theme-brand); }
   outline-offset: 2px;
 }
 #theme-switch:focus-visible { opacity: 1; }
-:root[data-theme="dark"] .navbar,
 :root[data-theme="dark"] .new-session,
 :root[data-theme="dark"] .login,
 :root[data-theme="dark"] .login-form,
