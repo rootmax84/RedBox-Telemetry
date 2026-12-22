@@ -21,7 +21,12 @@ if (!$api_request && !$cli_request && session_status() === PHP_SESSION_NONE) {
 }
 
 $current_script = basename($_SERVER['SCRIPT_FILENAME']);
-$csrf_exempt_scripts = ['get_token.php', 'ul.php', 'adminer.php', 'remote.php', 'mcp.php', 'mcp_oauth_token.php'];
+$csrf_exempt_scripts = ['auth.php', 'get_token.php', 'ul.php', 'adminer.php', 'remote.php', 'mcp.php', 'mcp_oauth_token.php'];
+
+// The revoked marker is browser-only and lives until /logout.
+if (!$api_request && !$cli_request && !empty($_SESSION['torque_disabled'])) {
+    deny_disabled_browser_account();
+}
 
 // Old versions of /share left torque_logged_in=true in guest sessions.
 // Discard it unless it is backed by a real authenticated account identity.

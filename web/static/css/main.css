@@ -105,7 +105,7 @@
   --theme-map-link: #8cccf1;
   --theme-map-empty: #252728;
   --theme-shadow: rgba(0,0,0,.38);
-  --theme-shadow-strong: rgba(0,0,0,.48);
+  --theme-shadow-strong: rgba(0,0,0,.2);
   --theme-text-shadow: rgba(0,0,0,.3);
   --theme-shimmer: rgba(255,255,255,.08);
   --theme-danger: #ff8982;

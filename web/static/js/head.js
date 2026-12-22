@@ -77,6 +77,7 @@ function addCsrfTokenToForms() {
 
     const _fetch = window.fetch.bind(window);
     let shareMaintenanceRedirecting = false;
+    let disabledRedirecting = false;
 
     window.fetch = function (input, init) {
         init = init || {};
@@ -101,7 +102,22 @@ function addCsrfTokenToForms() {
         }
 
         const request = _fetch(input, init);
-        if (!HEAD_CONFIG.publicShare) return request;
+        if (!HEAD_CONFIG.publicShare) {
+            if (!HEAD_CONFIG.torqueUser) return request;
+            return request.then(response => {
+                if (!response.url) return response;
+                const url = new URL(response.url, window.location.href);
+                if (url.origin !== window.location.origin) return response;
+                const disabled = response.headers.get('X-Ratel-Auth') === 'disabled'
+                    || (url.pathname === '/catch' && url.searchParams.get('c') === 'disabled');
+                if (!disabled) return response;
+                if (!disabledRedirecting) {
+                    disabledRedirecting = true;
+                    window.location.replace('/catch?c=disabled');
+                }
+                return new Promise(() => {});
+            });
+        }
 
         // Signed share pages can stay open when maintenance is enabled later.
         // PHP redirects their /plot and /api/share/remote requests to /catch,
@@ -165,7 +181,7 @@ document.addEventListener('DOMContentLoaded', addCsrfTokenToForms);
 // auth() — heartbeat, polls every 5s
 // --------------------------------------------------------------
 function auth() {
-    fetch("/auth", {method: "HEAD"})
+    fetch("/auth", {method: "HEAD", cache: "no-store", headers: {'X-Ratel-Auth-Check': '1'}})
         .then(resp => {
             switch (resp.status) {
                 case 200:
@@ -176,6 +192,9 @@ function auth() {
                     break;
                 case 401:
                     location.href = '/';
+                    break;
+                case 403:
+                    location.replace('/catch?c=disabled');
                     break;
                 case 307:
                     location.href = '/maintenance';

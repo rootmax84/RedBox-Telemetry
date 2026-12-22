@@ -105,6 +105,82 @@ function has_authenticated_browser_identity(array $session): bool
         && (filter_var($session['uid'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) !== false);
 }
 
+/**
+ * Browser account revoked. Keep a marker until logout so concurrent
+ * heartbeat/plot requests also report disabled instead of login expired.
+ */
+function deny_disabled_browser_account(): never
+{
+    $_SESSION = ['torque_disabled' => true];
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_write_close();
+    }
+
+    header('Cache-Control: no-store');
+    header('X-Ratel-Auth: disabled');
+    $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+    $mode = strtolower($_SERVER['HTTP_SEC_FETCH_MODE'] ?? '');
+    $script = basename($_SERVER['SCRIPT_FILENAME'] ?? '');
+    $background = $method === 'HEAD'
+        || $script === 'auth.php'
+        || ($mode !== '' && $mode !== 'navigate')
+        || strtolower($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'xmlhttprequest'
+        || stripos($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json') !== false
+        || stripos($_SERVER['HTTP_ACCEPT'] ?? '', 'text/event-stream') !== false
+        || stripos($_SERVER['CONTENT_TYPE'] ?? '', 'application/json') !== false;
+
+    if ($background) {
+        // Older head.js redirects to / on 401; the revoked marker then
+        // sends it to catch. Updated tabs navigate directly on 403.
+        $legacy = $method === 'HEAD' && $script === 'auth.php'
+            && ($_SERVER['HTTP_X_RATEL_AUTH_CHECK'] ?? '') !== '1';
+        http_response_code($legacy ? 401 : 403);
+        header('Content-Type: application/json');
+        if ($method !== 'HEAD') {
+            echo json_encode(['error' => 'disabled', 'redirect' => '/catch?c=disabled']);
+        }
+    } else {
+        header('Location: /catch?c=disabled', true, 302);
+    }
+    exit;
+}
+
+/**
+ * Refresh browser quota using the existing user_status_<login> cache.
+ * Called only by the Redis-backed heartbeat and existing db_limits.php pages.
+ * The admin update already invalidates this key via cache_flush().
+ */
+function refresh_browser_account_limit(mysqli $db): void
+{
+    global $memcached, $memcached_connected, $db_cache_meta_ttl, $limit;
+
+    if (!has_authenticated_browser_identity($_SESSION ?? []) || isset($_SESSION['admin'])) {
+        return;
+    }
+
+    $username = $_SESSION['torque_user'];
+    $key = "user_status_{$username}";
+    $status = $memcached_connected ? $memcached->get($key) : false;
+
+    // 0 is a cached disabled account, not a cache miss.
+    if (!is_int($status)) {
+        $row = $db->execute_query(
+            'SELECT s FROM users WHERE id=? AND user=?',
+            [(int)$_SESSION['uid'], $username]
+        )->fetch_assoc();
+        $status = (int)($row['s'] ?? 0);
+
+        if ($memcached_connected) {
+            $memcached->set($key, $status, $db_cache_meta_ttl ?? 300);
+        }
+    }
+
+    $limit = $_SESSION['torque_limit'] = $status;
+    if ($status === 0) {
+        deny_disabled_browser_account();
+    }
+}
+
 //Auth user by user/pass
 /** Admin account is identified by the configured login, never by its session quota (s=0). */
 function is_admin_account(string $authenticatedUser, string $configuredAdmin): bool
@@ -244,7 +320,7 @@ function logout_user()
     // An obsolete tab may still request /logout after the user signed out.
     // Do not destroy the new anonymous session (and its login-form CSRF).
     if (session_status() === PHP_SESSION_ACTIVE
-        && has_authenticated_browser_identity($_SESSION)) {
+        && (has_authenticated_browser_identity($_SESSION) || !empty($_SESSION['torque_disabled']))) {
         $_SESSION = [];
         session_destroy();
         setcookie('stream', '', time() - 3600, '/');

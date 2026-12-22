@@ -1,21 +1,25 @@
 <?php
 
 require_once __DIR__ . '/src/methods.php';
+require_once __DIR__ . '/src/auth_functions.php';
 allowMethods('HEAD', 'POST');
 
 /* ────────────────────────────────────────────────────────────
  * auth.php — heartbeat + обновление CSRF-токена.
  * ──────────────────────────────────────────────────────────── */
-if (empty($_COOKIE['stream'])) {
-    http_response_code(401);
-    exit;
-}
-
 if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
 }
 
-$is_logged_in = !empty($_SESSION['torque_logged_in']);
+if (!empty($_SESSION['torque_disabled'])) {
+    deny_disabled_browser_account();
+}
+if (empty($_COOKIE['stream'])) {
+    http_response_code(401);
+    exit;
+}
+header('Cache-Control: no-store');
+$is_logged_in = has_authenticated_browser_identity($_SESSION);
 
 /* ────────────────────────────────────────────────────────────
  * Maintenance — до ветвления. Админ не блокируется (как в db.php).
@@ -42,6 +46,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'HEAD') {
     require_once __DIR__ . '/src/db.php';
 
     if (!empty($memcached_connected) && isset($memcached)) {
+        refresh_browser_account_limit($db);
         try {
             if ($memcached->get("new_session_" . $username)) {
                 $memcached->delete("new_session_" . $username);
