@@ -135,8 +135,6 @@
 
 /* RedManage uses a continuous card surface and thin row separators. */
 :root[data-theme="dark"] .card-remote {
-    --theme-stripe: var(--theme-surface);
-    --theme-stripe-strong: var(--theme-surface); /* The admin stylesheet also stripes even rows. */
     --theme-line-dashed: #333536;
 }
 
