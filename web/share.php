@@ -160,7 +160,10 @@ include_once __DIR__ . '/src/head.php';
         <div class="fetch-data"></div>
         <div class="container">
                 <div id="theme-switch"></div>
-                <div class="chart-fill-toggle" onClick="chartToggle()" style="right:70px"></div>
+                <?php
+                $chart_style_right = 70;
+                include __DIR__ . '/src/templates/chart-style-menu.php';
+                ?>
                 <div class="login-lang" id="lang-switch" style="position:absolute;top:10px;right:40px">
                     <div class="selected-lang" id="selected-lang" style="width:24px;height:24px;color:var(--theme-icon)"></div>
                       <ul class="lang-options" id="lang-options" style="background:var(--theme-menu)">

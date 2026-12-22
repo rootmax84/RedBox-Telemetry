@@ -11,6 +11,7 @@
         var legendHost = null;
         var ownAxisLimits = Object.create(null);
         var initializedDefaults = false;
+        var preserveOwnAxisLimits = false;
 
         function axisNumber(series) {
             return series.yaxis && series.yaxis.n || 1;
@@ -147,11 +148,22 @@
             };
         });
 
+        // A style-only reformat (plain line <-> filled line) must preserve
+        // legend-owned axis bounds. The next real data update releases them.
+        plot.setDataPreservingLegendLimits = function (data) {
+            preserveOwnAxisLimits = true;
+            try {
+                plot.setData(data);
+            } finally {
+                preserveOwnAxisLimits = false;
+            }
+        };
+
         // Before setData() starts processing a new stream snapshot, release
         // click-owned limits. The native Flot autoscale uses the new data.
         plot.hooks.processRawData.push(function (plot, series) {
             var n = axisNumber(series);
-            if (ownAxisLimits[n]) {
+            if (ownAxisLimits[n] && !preserveOwnAxisLimits) {
                 series.yaxis.options.min = null;
                 series.yaxis.options.max = null;
                 delete ownAxisLimits[n];

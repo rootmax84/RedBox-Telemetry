@@ -58,9 +58,12 @@ let mapIndexEnd = null;
 let plotDataChoices = null;
 let seshidtagChoices = null;
 
+const chartLineWidths = [1, 1.5, 2, 3];
+const chartStyleModes = ['lines', 'fill', 'gradient'];
 let chart_fill = localStorage.getItem(`${storageUserPrefix}-chart_fill`) === "true";
-let chart_fillGradient = localStorage.getItem(`${storageUserPrefix}-chart_fillGradient`) === "true";
-let chart_lineWidth = localStorage.getItem(`${storageUserPrefix}-chart_lineWidth`) || 2;
+let chart_fillGradient = chart_fill && localStorage.getItem(`${storageUserPrefix}-chart_fillGradient`) === "true";
+const storedChartWidth = Number(localStorage.getItem(`${storageUserPrefix}-chart_lineWidth`));
+let chart_lineWidth = chartLineWidths.includes(storedChartWidth) ? storedChartWidth : 2;
 
 // Heading arrows toggle (persisted per-user)
 let headingArrowsEnabled = (() => {
@@ -3948,64 +3951,190 @@ function xhrResponse(text) {
     redDialog.make(dialogOpt);
 }
 
-let isToggleInProgress = false;
-const TOGGLE_DELAY = 300;
+// Each appearance setting is independent. Retain the existing per-user
+// storage keys so styles chosen with the old cycling button still work.
+function currentChartMode() {
+    return chart_fill ? (chart_fillGradient ? 'gradient' : 'fill') : 'lines';
+}
 
-function chartToggle() {
-    if (isToggleInProgress || !flotData.length) return;
+function applyChartStyle(mode, width) {
+    if (!chartStyleModes.includes(mode) || !chartLineWidths.includes(width)) return;
+    if (mode === currentChartMode() && width === chart_lineWidth) return;
 
-    isToggleInProgress = true;
+    const wasFilled = chart_fill;
+    chart_fill = mode !== 'lines';
+    chart_fillGradient = mode === 'gradient';
+    chart_lineWidth = width;
+    try {
+        localStorage.setItem(`${storageUserPrefix}-chart_fill`, String(chart_fill));
+        localStorage.setItem(`${storageUserPrefix}-chart_fillGradient`, String(chart_fillGradient));
+        localStorage.setItem(`${storageUserPrefix}-chart_lineWidth`, String(chart_lineWidth));
+    } catch (e) {
+        // The current chart can still be restyled if persistent storage is blocked.
+    }
 
-    const fillKey = `${storageUserPrefix}-chart_fill`;
-    const gradientKey = `${storageUserPrefix}-chart_fillGradient`;
-    const widthKey = `${storageUserPrefix}-chart_lineWidth`;
+    // Settings can be chosen before data arrives (or with no PIDs selected).
+    // doPlot() will use them when the next chart is created.
+    if (!plot || !plot.getCanvas()?.isConnected) return;
 
-    const isFill = localStorage.getItem(fillKey) === 'true';
-    const isGradient = localStorage.getItem(gradientKey) === 'true';
-    const currentWidth = parseFloat(localStorage.getItem(widthKey)) || 2;
+    function updateSeriesStyle(series) {
+        series.lines.fill = chart_fill;
+        series.lines.gradient = chart_fillGradient;
+        series.lines.lineWidth = chart_lineWidth;
+        series.points.radius = chart_lineWidth;
+        series.shadowSize = chart_lineWidth;
+    }
 
-    const widthSequence = [2, 3, 1, 1.5];
-    const currentWidthIndex = widthSequence.indexOf(currentWidth);
-    const nextWidthIndex = (currentWidthIndex + 1) % widthSequence.length;
-    const newWidth = widthSequence[nextWidthIndex];
-
-    let newFill = isFill;
-    let newGradient = isGradient;
-    let finalWidth = newWidth;
-
-    if (!isFill && !isGradient) {
-        if (newWidth === 2 && currentWidth === 1.5) {
-            newFill = true;
-            finalWidth = 2;
+    updateSeriesStyle(plot.getOptions().series);
+    if (wasFilled !== chart_fill) {
+        // Flot uses 3-value datapoints for a filled line, and 2 for a plain
+        // line. Reprocess the CURRENT visible time range, not the full session.
+        // Keep the existing instance (including its hidden-series plugin).
+        const currentData = plot.getData().map((series, index) => ({
+            ...flotData[index],
+            label: series.label,
+            data: series.data
+        }));
+        if (typeof plot.setDataPreservingLegendLimits === 'function') {
+            plot.setDataPreservingLegendLimits(currentData);
+        } else {
+            plot.setData(currentData);
         }
-    } else if (isFill && !isGradient) {
-        if (newWidth === 2 && currentWidth === 1.5) {
-            newGradient = true;
-            finalWidth = 2;
+    } else {
+        // Width and gradient only affect drawing, not datapoint formatting.
+        plot.getData().forEach(updateSeriesStyle);
+    }
+    plot.setupGrid();
+    plot.draw();
+    plot.getPlaceholder().find('.chart-hover-guide').css('border-left-width', chart_lineWidth + 'px');
+}
+
+function drawChartStylePreview(canvas, mode) {
+    // Match Flot's colors and area-opacity settings on a small synthetic
+    // telemetry trace. Draw at 2x resolution so the previews remain sharp.
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const w = canvas.width / 2;
+    const h = canvas.height / 2;
+    ctx.setTransform(2, 0, 0, 2, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    ctx.strokeStyle = chartThemeColors().grid;
+    ctx.lineWidth = .5;
+    ctx.beginPath();
+    for (let x = 9; x < w; x += 22) {
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, h);
+    }
+    for (let y = 12; y < h; y += 14) {
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+    }
+    ctx.stroke();
+
+    const traces = [
+        {rgb: '148,64,237', values: [38, 29, 33, 17, 22, 7, 13, 30, 21, 14, 25, 16, 20]},
+        {rgb: '203,75,75', values: [43, 42, 44, 37, 39, 39, 31, 33, 43, 37, 32, 35, 29]},
+        {rgb: '77,167,77', values: [51, 49, 50, 45, 50, 51, 46, 49, 42, 51, 48, 46, 49]}
+    ];
+    const xAt = (index, count) => 3 + index * (w - 6) / (count - 1);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    for (const {rgb, values} of traces) {
+        const path = () => {
+            ctx.beginPath();
+            values.forEach((y, index) => {
+                const x = xAt(index, values.length);
+                if (index === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            });
+        };
+        if (mode !== 'lines') {
+            path();
+            ctx.lineTo(w - 3, h - 1);
+            ctx.lineTo(3, h - 1);
+            ctx.closePath();
+            if (mode === 'gradient') {
+                const gradient = ctx.createLinearGradient(0, 0, 0, h);
+                gradient.addColorStop(0, `rgba(${rgb},0.7)`);
+                gradient.addColorStop(1, `rgba(${rgb},0)`);
+                ctx.fillStyle = gradient;
+            } else {
+                ctx.fillStyle = `rgba(${rgb},0.4)`;
+            }
+            ctx.fill();
         }
-    } else if (isFill && isGradient) {
-        if (newWidth === 2 && currentWidth === 1.5) {
-            newFill = false;
-            newGradient = false;
-            finalWidth = 2;
+        path();
+        ctx.strokeStyle = `rgb(${rgb})`;
+        ctx.lineWidth = chart_lineWidth;
+        ctx.stroke();
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const toggle = document.getElementById('chart-style-toggle');
+    const menu = document.getElementById('chart-style-menu');
+    if (!toggle || !menu) return;
+
+    const modes = [...menu.querySelectorAll('[data-chart-mode]')];
+    const widths = [...menu.querySelectorAll('[data-chart-width]')];
+    function syncSelection() {
+        for (const button of modes) {
+            button.setAttribute('aria-pressed', String(button.dataset.chartMode === currentChartMode()));
+            if (!menu.hidden) drawChartStylePreview(button.querySelector('canvas'), button.dataset.chartMode);
+        }
+        for (const button of widths) {
+            button.setAttribute('aria-pressed', String(Number(button.dataset.chartWidth) === chart_lineWidth));
         }
     }
 
-    localStorage.setItem(fillKey, newFill);
-    localStorage.setItem(gradientKey, newGradient);
-    localStorage.setItem(widthKey, finalWidth);
+    function syncLabel(translations) {
+        const label = translations?.['chart.style.title'] || menu.querySelector('.chart-style-title').textContent;
+        toggle.setAttribute('aria-label', label);
+        toggle.title = label;
+    }
 
-    chart_fill = newFill;
-    chart_fillGradient = newGradient;
-    chart_lineWidth = finalWidth;
+    function setOpen(open, restoreFocus = false) {
+        menu.hidden = !open;
+        toggle.setAttribute('aria-expanded', String(open));
+        if (open) {
+            syncSelection();
+            (modes.find(button => button.getAttribute('aria-pressed') === 'true') || modes[0]).focus();
+        } else if (restoreFocus) {
+            toggle.focus();
+        }
+    }
 
-    doPlot();
-    initSlider(jsTimeMap,jsTimeMap[0],jsTimeMap.at(-1))
+    toggle.addEventListener('click', () => setOpen(menu.hidden, !menu.hidden));
+    menu.addEventListener('click', event => {
+        const button = event.target.closest('button');
+        if (!button || !menu.contains(button)) return;
+        if (button.dataset.chartMode) {
+            applyChartStyle(button.dataset.chartMode, chart_lineWidth);
+        } else if (button.dataset.chartWidth) {
+            applyChartStyle(currentChartMode(), Number(button.dataset.chartWidth));
+        } else return;
+        syncSelection();
+        setOpen(false, true);
+    });
 
-    setTimeout(() => {
-        isToggleInProgress = false;
-    }, TOGGLE_DELAY);
-};
+    const closeOutside = event => {
+        if (!menu.hidden && !menu.contains(event.target) && !toggle.contains(event.target)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOutside);
+    document.addEventListener('focusin', closeOutside);
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && !menu.hidden) {
+            event.preventDefault();
+            setOpen(false, true);
+        }
+    });
+    document.addEventListener('redbox:themechange', () => {
+        if (!menu.hidden) syncSelection();
+    });
+    document.addEventListener('l10n:loaded', event => syncLabel(event.detail));
+    syncLabel(typeof localization !== 'undefined' ? localization?.key : null);
+    syncSelection();
+});
 
 function copyToClipboard(text = '') {
     try {

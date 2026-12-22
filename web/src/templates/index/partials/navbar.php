@@ -5,7 +5,10 @@
     <div class="storage-usage-img"></div>
   <?php } if (!isset($_SESSION['admin']) && isset($session_id) && !empty($session_id)) { ?>
   <div class="share-img" onClick="shareSession()" <?php if ($limit < 0) { ?> style="right:40px" <?php } ?>></div>
-  <div class="chart-fill-toggle" onClick="chartToggle()" style="right:<?php echo ($limit < 0) ? '70px' : '100px'; ?>"></div>
+  <?php
+  $chart_style_right = ($limit < 0) ? 70 : 100;
+  include __DIR__ . '/../../chart-style-menu.php';
+  ?>
   <div class="favorite" onClick="addToFavorite()" style="right:<?php echo ($limit < 0) ? '100px' : '130px'; ?>"></div>
   <button type="button" class="stream-power" onclick="dataToggle()" aria-pressed="false" aria-controls="stream-panel"
     title="<?php echo escapeHtml($translations[$lang]['stream.start']); ?>" aria-label="<?php echo escapeHtml($translations[$lang]['stream.start']); ?>"
