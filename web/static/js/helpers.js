@@ -4114,7 +4114,6 @@ document.addEventListener('DOMContentLoaded', () => {
             applyChartStyle(currentChartMode(), Number(button.dataset.chartWidth));
         } else return;
         syncSelection();
-        setOpen(false, true);
     });
 
     const closeOutside = event => {
