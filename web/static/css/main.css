@@ -507,7 +507,6 @@ input, button {
   border: 1px solid var(--theme-line-strong);
   border-radius: 9px;
   box-shadow: 0 6px 24px var(--theme-shadow);
-  text-shadow: none;
 }
 
 .chart-style-menu[hidden] {
@@ -517,7 +516,7 @@ input, button {
 .chart-style-title {
   margin-bottom: 11px;
   font-size: 15px;
-  font-weight: 700;
+  font-family: "Open Sans", "Open Sans C";
 }
 
 .chart-style-modes,
