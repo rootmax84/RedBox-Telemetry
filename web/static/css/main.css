@@ -2277,7 +2277,7 @@ html.session-initial-loading .fetch-data {
    backgrounds, which Gecko can paint outside the rounded corners. */
 .stream-panel .live-data thead {
   position: sticky; top: 0; z-index: 2;
-  clip-path: inset(0 round 5px 5px 0 0);
+  white-space: nowrap;
 }
 .stream-panel .live-data thead th {
   background: linear-gradient(180deg, var(--theme-page) 85%, var(--theme-sticky-fade) 100%);
