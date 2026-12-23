@@ -93,7 +93,7 @@ if (isset($delsession)) {
     <div class="navbar navbar-default navbar-fixed-top navbar-inverse">
     <div class="fetch-data"></div>
 <?php if (!isset($_SESSION['admin']) && $limit > 0) {?>
-     <div class="new-session"><a href='/' l10n='sess.new'></a></div>
+     <div class="new-session"><a href='/' l10n='sess.new'><?= l10n_text('sess.new') ?></a></div>
      <div class="storage-usage-img"></div>
 <?php } ?>
       <div class="container">
@@ -120,56 +120,56 @@ if (isset($delsession)) {
       <li role="none">
         <button class="menu-item" role="menuitem" tabindex="-1" onclick="location.href='/search'">
           <span class="icon" id="search-img"></span>
-          <span l10n="search.find"></span>
+          <span l10n="search.find"><?= l10n_text('search.find') ?></span>
         </button>
       </li>
       <li role="none">
         <button class="menu-item" role="menuitem" tabindex="-1" onclick="favoriteSessions()">
           <span class="icon" id="fav-img"></span>
-          <span l10n="fav.btn"></span>
+          <span l10n="fav.btn"><?= l10n_text('fav.btn') ?></span>
         </button>
       </li>
       <li role="none">
         <button class="menu-item" role="menuitem" tabindex="-1" style="color:var(--theme-accent)">
           <span class="icon" id="delMass-img"></span>
-          <span l10n="func.multi.del"></span>
+          <span l10n="func.multi.del"><?= l10n_text('func.multi.del') ?></span>
         </button>
       </li>
       <li role="none">
         <button class="menu-item" role="menuitem" tabindex="-1" onclick="pidEdit()">
           <span class="icon" id="editPid-img"></span>
-          <span l10n="func.pid"></span>
+          <span l10n="func.pid"><?= l10n_text('func.pid') ?></span>
         </button>
       </li>
       <li role="none">
         <button class="menu-item" role="menuitem" tabindex="-1" onclick="showToken()">
           <span class="icon" id="token-img"></span>
-          <span l10n="func.token"></span>
+          <span l10n="func.token"><?= l10n_text('func.token') ?></span>
         </button>
       </li>
       <li role="none">
         <button class="menu-item" role="menuitem" tabindex="-1" onclick="usersSettings()">
           <span class="icon" id="settings-img"></span>
-          <span l10n="func.settings"></span>
+          <span l10n="func.settings"><?= l10n_text('func.settings') ?></span>
         </button>
       </li>
       <li role="none">
         <button class="menu-item" role="menuitem" tabindex="-1" onclick="remoteRa()">
           <span class="icon" id="remote-ra-rbx-img"></span>
-          <span l10n="func.remote"></span>
+          <span l10n="func.remote"><?= l10n_text('func.remote') ?></span>
         </button>
       </li>
 
       <li role="none">
         <button class="menu-item" role="menuitem" tabindex="-1" onclick="showHints()">
           <span class="icon" id="hint-img"></span>
-          <span l10n="hint.button"></span>
+          <span l10n="hint.button"><?= l10n_text('hint.button') ?></span>
         </button>
       </li>
       <li role="none">
         <button class="menu-item" role="menuitem" tabindex="-1" onclick="logout()">
           <span class="icon" id="logout-img"></span>
-          <span l10n="logout"></span>
+          <span l10n="logout"><?= l10n_text('logout') ?></span>
         </button>
       </li>
     </ul>
@@ -178,16 +178,16 @@ if (isset($delsession)) {
     <form style="padding:50px 0 0;" action="/sessions/delete" method="post" id="formdel" >
       <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(generate_csrf_token(), ENT_QUOTES, 'UTF-8'); ?>">
       <input type="hidden" name="delsession" value="<?php echo htmlspecialchars($delsession ?? '', ENT_QUOTES, 'UTF-8'); ?>">
-      <div style="padding:10px; display:flex; justify-content:center"><button class="btn btn-info btn-sm" type="submit" id="del-btn" l10n="btn.del"></button></div>
+      <div style="padding:10px; display:flex; justify-content:center"><button class="btn btn-info btn-sm" type="submit" id="del-btn" l10n="btn.del"><?= l10n_text('btn.del') ?></button></div>
       <table class="table table-del-merge-pid">
         <thead>
           <tr>
           <th><input type="checkbox" onclick="toggle(this);" /></th>
-          <th l10n="s.table.start"></th>
-          <th l10n="s.table.end"></th>
-          <th l10n="s.table.duration"></th>
-          <th l10n="s.table.datapoints"></th>
-          <th l10n="sel.profile"></th>
+          <th l10n="s.table.start"><?= l10n_text('s.table.start') ?></th>
+          <th l10n="s.table.end"><?= l10n_text('s.table.end') ?></th>
+          <th l10n="s.table.duration"><?= l10n_text('s.table.duration') ?></th>
+          <th l10n="s.table.datapoints"><?= l10n_text('s.table.datapoints') ?></th>
+          <th l10n="sel.profile"><?= l10n_text('sel.profile') ?></th>
           </tr>
         </thead>
         <tbody>
@@ -253,7 +253,7 @@ if (isset($delsession)) {
     <?php
         if (!$number_of_result) {
     ?>
-        <h3 style='text-align:center' l10n="no.sess"></h3>
+        <h3 style='text-align:center' l10n="no.sess"><?= l10n_text('no.sess') ?></h3>
         <script>
             document.getElementById('del-btn').disabled = true;
             let checkboxes = document.querySelectorAll('.table-del-merge-pid input[type="checkbox"]');

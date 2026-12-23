@@ -1,0 +1,61 @@
+/* Only empty localization targets get a placeholder; already rendered text,
+   select options and icon-only controls retain their original presentation. */
+html {
+    --l10n-skeleton: rgba(0, 0, 0, .13);
+    --l10n-skeleton-highlight: rgba(0, 0, 0, .06);
+}
+html[data-theme="dark"] {
+    --l10n-skeleton: rgba(255, 255, 255, .13);
+    --l10n-skeleton-highlight: rgba(255, 255, 255, .055);
+}
+
+@keyframes l10n-skeleton-pulse {
+    0%, 100% { opacity: .7; }
+    50% { opacity: 1; }
+}
+
+html.l10n-pending :is(a, button, div, span, label, p, li, th, td, h1, h2, h3, h4, h5, h6)[l10n]:empty::after,
+html.l10n-pending :is(a, button, div, span, label, p, li, th, td, h1, h2, h3, h4, h5, h6)[data-l10n-pending]::after {
+    content: "";
+    display: inline-block;
+    width: var(--l10n-skeleton-width, 7em);
+    max-width: 100%;
+    height: .74em;
+    border-radius: .24em;
+    vertical-align: .04em;
+    background: linear-gradient(90deg, var(--l10n-skeleton), var(--l10n-skeleton-highlight), var(--l10n-skeleton));
+    animation: l10n-skeleton-pulse 1.45s ease-in-out infinite;
+}
+
+html.l10n-pending :is(h1, h2, h3, h4, h5, h6)[l10n] { --l10n-skeleton-width: 12em; }
+html.l10n-pending :is(th, .menu-item span)[l10n] { --l10n-skeleton-width: 5em; }
+html.l10n-pending button[l10n] {
+    --l10n-skeleton-width: 6em;
+}
+html.l10n-pending .btn-info[l10n] {
+    --l10n-skeleton: rgba(255, 255, 255, .36);
+    --l10n-skeleton-highlight: rgba(255, 255, 255, .16);
+}
+
+/* The input itself is always visible and usable; only the placeholder is missing.
+   A blank fallback placeholder enables :placeholder-shown without obscuring input. */
+html.l10n-pending :is(input, textarea)[l10n-placeholder][placeholder=" "]:placeholder-shown {
+    background-image: linear-gradient(90deg, var(--l10n-skeleton), var(--l10n-skeleton-highlight), var(--l10n-skeleton));
+    background-position: .7em center;
+    background-repeat: no-repeat;
+    background-size: min(8em, 60%) .74em;
+}
+
+@keyframes l10n-reveal-text {
+    from { opacity: .7; }
+    to { opacity: 1; }
+}
+.l10n-reveal { animation: l10n-reveal-text .16s ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+    .l10n-reveal { animation: none; }
+    html.l10n-pending [l10n]::after,
+    html.l10n-pending :is(a, button, div, span, label, p, li, th, td, h1, h2, h3, h4, h5, h6)[data-l10n-pending]::after {
+        animation: none;
+    }
+}

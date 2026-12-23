@@ -379,7 +379,7 @@ html,body {
   box-shadow: 5px 5px 4px 1px var(--theme-shadow);
   zoom: 1.1;
   transition: .5s;
-  opacity: 0;
+  opacity: 1;
 }
 
 input[type=text]:disabled {
@@ -516,7 +516,7 @@ input, button {
 .chart-style-title {
   margin-bottom: 11px;
   font-size: 15px;
-  font-family: "Open Sans", "Open Sans C";
+  font-family: "Open Sans", "Open Sans C", sans-serif;
 }
 
 .chart-style-modes,
@@ -659,24 +659,30 @@ html, body {
   src: url("./awesome.woff2");
 }
 
+/* Show text immediately on a cold font cache and swap to the project fonts when ready.
+   The FontAwesome icon font above intentionally keeps its existing behavior. */
 @font-face {
   font-family: 'Open Sans C';
   src: url("./opensans_c.woff2");
+  font-display: swap;
 }
 
 @font-face {
   font-family: 'Open Sans';
   src: url("./opensans.woff2");
+  font-display: swap;
 }
 
 @font-face {
   font-family: 'Lato C';
   src: url("./lato_c.woff2");
+  font-display: swap;
 }
 
 @font-face {
   font-family: 'Lato';
   src: url("./lato.woff2");
+  font-display: swap;
 }
 
 #top-btn {
@@ -808,7 +814,7 @@ img {
 .copyright {
   font-size: 12px;
   opacity: .3;
-  font-family: 'Open Sans';
+  font-family: 'Open Sans', sans-serif;
   margin: 0;
 }
 
@@ -897,7 +903,7 @@ img {
 
 .pages {
   text-align: center;
-  font-family: 'Lato';
+  font-family: 'Lato', sans-serif;
   padding: 12px 0;
   display: flex;
   align-items: center;

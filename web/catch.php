@@ -26,17 +26,17 @@ include_once __DIR__ . '/src/head.php';
     <?php
         if ($c == "disabled") { ?>
             <script>setTimeout(()=>{location.href='/logout'}, 5000);</script>
-            <h4 l10n='catch.disabled'></h4>
+            <h4 l10n='catch.disabled'><?= l10n_text('catch.disabled') ?></h4>
         <?php
         }
         elseif ($c == "loginfailed") { ?>
             <script>setTimeout(()=>{location.href='/'}, 2000);</script>
-            <h4 l10n='catch.loginfailed'></h4>
+            <h4 l10n='catch.loginfailed'><?= l10n_text('catch.loginfailed') ?></h4>
         <?php
         }
         elseif ($c == "csrffailed") { ?>
             <script>setTimeout(()=>{location.href='/'}, 2000);</script>
-            <h4 l10n='catch.csrf'></h4>
+            <h4 l10n='catch.csrf'><?= l10n_text('catch.csrf') ?></h4>
         <?php
         }
         elseif ($c == "toomanyattempts") { ?>
@@ -46,7 +46,7 @@ include_once __DIR__ . '/src/head.php';
         }
         elseif ($c == "dberror") { ?>
             <script>setTimeout(()=>{location.href='/'}, 10000);</script>
-            <h4 l10n='catch.dberror'></h4>
+            <h4 l10n='catch.dberror'><?= l10n_text('catch.dberror') ?></h4>
         <?php
         }
         elseif ($c == "maintenance") { ?>
@@ -55,7 +55,7 @@ include_once __DIR__ . '/src/head.php';
         }
         elseif ($c == "noshare") { ?>
             <script>setTimeout(()=>{location.href='/'}, 5000);</script>
-            <h4 l10n='catch.noshare'></h4>
+            <h4 l10n='catch.noshare'><?= l10n_text('catch.noshare') ?></h4>
         <?php
         }
         elseif ($c == "block") { ?>
@@ -65,7 +65,7 @@ include_once __DIR__ . '/src/head.php';
         }
         elseif ($c == "error") { ?>
             <script>setTimeout(()=>{location.href='/'}, 2000);</script>
-            <h4 style="line-height:1.5" l10n='catch.error'></h4>
+            <h4 style="line-height:1.5" l10n='catch.error'><?= l10n_text('catch.error') ?></h4>
         <?php
         }
         elseif ($c == "404") { ?>
@@ -76,10 +76,5 @@ include_once __DIR__ . '/src/head.php';
     ?>
     </div>
     <div class="login-background"></div>
-   <script>
-    $(document).ready(function(){
-     $("#login-form").css({"opacity":"1"});
-    });
-   </script>
  </body>
 </html>

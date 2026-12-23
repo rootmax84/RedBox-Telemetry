@@ -2479,10 +2479,10 @@ function getPluralForm($number, $forms) {
     return $forms['many'];
 }
 
-if (isset($_GET['l10n'])) {
+if (basename($_SERVER['SCRIPT_FILENAME'] ?? '') === 'translations.php' && isset($_GET['l10n'])) {
     header('Content-Type: application/json');
     echo json_encode($translations);
-} elseif (isset($_GET['lang'])) {
+} elseif (basename($_SERVER['SCRIPT_FILENAME'] ?? '') === 'translations.php' && isset($_GET['lang'])) {
     $allowedLangs = array_keys($translations);
     if (in_array($_GET['lang'], $allowedLangs, true)) {
         setcookie("lang", $_GET['lang']);

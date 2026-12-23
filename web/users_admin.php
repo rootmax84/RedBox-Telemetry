@@ -47,7 +47,7 @@ include_once __DIR__ . '/src/head.php';
           <?php endif; ?>
         >
           <span class="icon" id="reg-img"></span>
-          <span l10n="admin.page.btn.reg"></span>
+          <span l10n="admin.page.btn.reg"><?= l10n_text('admin.page.btn.reg') ?></span>
         </button>
       </li>
       <li role="none">
@@ -59,7 +59,7 @@ include_once __DIR__ . '/src/head.php';
           <?php endif; ?>
         >
           <span class="icon" id="editPid-img"></span>
-          <span l10n="admin.page.btn.edit"></span>
+          <span l10n="admin.page.btn.edit"><?= l10n_text('admin.page.btn.edit') ?></span>
         </button>
       </li>
       <li role="none">
@@ -71,7 +71,7 @@ include_once __DIR__ . '/src/head.php';
           <?php endif; ?>
         >
           <span class="icon" id="del-img"></span>
-          <span l10n="admin.page.btn.del"></span>
+          <span l10n="admin.page.btn.del"><?= l10n_text('admin.page.btn.del') ?></span>
         </button>
       </li>
       <li role="none">
@@ -83,7 +83,7 @@ include_once __DIR__ . '/src/head.php';
           <?php endif; ?>
         >
           <span class="icon" id="clear-img"></span>
-          <span l10n="admin.page.btn.trunc"></span>
+          <span l10n="admin.page.btn.trunc"><?= l10n_text('admin.page.btn.trunc') ?></span>
         </button>
       </li>
       <li role="none">
@@ -95,13 +95,13 @@ include_once __DIR__ . '/src/head.php';
       <li role="none">
         <button class="menu-item" role="menuitem" tabindex="-1" onclick="maintenance()">
           <span class="icon" id="maintenance-img"></span>
-          <span l10n="admin.page.btn.maintenance"></span>
+          <span l10n="admin.page.btn.maintenance"><?= l10n_text('admin.page.btn.maintenance') ?></span>
         </button>
       </li>
       <li role="none">
         <button class="menu-item" role="menuitem" tabindex="-1" onclick="logout()">
           <span class="icon" id="logout-img"></span>
-          <span l10n="logout"></span>
+          <span l10n="logout"><?= l10n_text('logout') ?></span>
         </button>
       </li>
     </ul>
@@ -113,44 +113,44 @@ if ($_GET['action'] == "edit") {
     $user = isset($_GET['user']) ? $_GET['user'] : null;
     $limit = isset($_GET['limit']) ? $_GET['limit'] : null;
 ?>
-            <h4 l10n="admin.edit.title"></h4>
-                <input class="form-control" type="text" name="e_login" value="<?php echo escapeHtml($user); ?>" maxlength="32" l10n-placeholder="login.login" required autofocus <?php if(isset($user)){?> readonly <?php }?>></br>
+            <h4 l10n="admin.edit.title"><?= l10n_text('admin.edit.title') ?></h4>
+                <input class="form-control" type="text" name="e_login" value="<?php echo escapeHtml($user); ?>" maxlength="32" l10n-placeholder="login.login" placeholder="<?= l10n_text('login.login') ?>" required autofocus <?php if(isset($user)){?> readonly <?php }?>></br>
                 <div class="password-toggle">
-                    <input class="form-control password-input" type="password" name="e_pass" value="" maxlength="64" l10n-placeholder="login.pwd" autocomplete="new-password">
+                    <input class="form-control password-input" type="password" name="e_pass" value="" maxlength="64" l10n-placeholder="login.pwd" placeholder="<?= l10n_text('login.pwd') ?>" autocomplete="new-password">
                     <button type="button" class="password-toggle__btn">
                         <span class="password-toggle__icon"></span>
                     </button>
                 </div><br><br>
-                <input class="form-control" type="number" min="-1" max="100000" name="e_limit" l10n-placeholder="input.limits" value="<?php if($user != $admin) echo escapeHtml($limit); ?>" <?php if($user == $admin){?> readonly <?php }?>></br>
-                <button class="btn btn-info btn-sm" style="width:100%; height:35px" type="submit" l10n="admin.edit.btn"></button>
+                <input class="form-control" type="number" min="-1" max="100000" name="e_limit" l10n-placeholder="input.limits" placeholder="<?= l10n_text('input.limits') ?>" value="<?php if($user != $admin) echo escapeHtml($limit); ?>" <?php if($user == $admin){?> readonly <?php }?>></br>
+                <button class="btn btn-info btn-sm" style="width:100%; height:35px" type="submit" l10n="admin.edit.btn"><?= l10n_text('admin.edit.btn') ?></button>
 <?php
 }
 elseif ($_GET['action'] == "reg") {
 ?>
-            <h4 l10n="admin.reg.title"></h4>
-                <input class="form-control" type="text" name="reg_login" value="" maxlength="32" l10n-placeholder="login.login" required autofocus><br>
+            <h4 l10n="admin.reg.title"><?= l10n_text('admin.reg.title') ?></h4>
+                <input class="form-control" type="text" name="reg_login" value="" maxlength="32" l10n-placeholder="login.login" placeholder="<?= l10n_text('login.login') ?>" required autofocus><br>
                 <div class="password-toggle">
-                    <input class="form-control password-input" type="password" name="reg_pass" value="" maxlength="64" l10n-placeholder="login.pwd" autocomplete="new-password" required>
+                    <input class="form-control password-input" type="password" name="reg_pass" value="" maxlength="64" l10n-placeholder="login.pwd" placeholder="<?= l10n_text('login.pwd') ?>" autocomplete="new-password" required>
                     <button type="button" class="password-toggle__btn">
                         <span class="password-toggle__icon"></span>
                     </button>
                 </div>
-                <div style="padding:15px 0"><label style="font-size:13px;font-family:'Open Sans'"><input type="checkbox" style="margin-bottom:3px" name="reg_legacy"><span l10n="admin.reg.obd" style="margin-left:3px"></span></label></div>
-                <button class="btn btn-info btn-sm" style="width:100%; height:35px" type="submit" l10n="admin.reg.btn"></button>
+                <div style="padding:15px 0"><label style="font-size:13px;font-family:'Open Sans'"><input type="checkbox" style="margin-bottom:3px" name="reg_legacy"><span l10n="admin.reg.obd" style="margin-left:3px"><?= l10n_text('admin.reg.obd') ?></span></label></div>
+                <button class="btn btn-info btn-sm" style="width:100%; height:35px" type="submit" l10n="admin.reg.btn"><?= l10n_text('admin.reg.btn') ?></button>
 <?php
 }
 elseif ($_GET['action'] == "del") {
 ?>
-            <h4 l10n="admin.del.title"></h4>
-                <input class="form-control" type="text" name="del_login" value="" maxlength="32" l10n-placeholder="login.login" required autofocus><br>
-                <button class="btn btn-info btn-sm" style="width:100%; height:35px" type="submit" l10n="admin.del.btn"></button>
+            <h4 l10n="admin.del.title"><?= l10n_text('admin.del.title') ?></h4>
+                <input class="form-control" type="text" name="del_login" value="" maxlength="32" l10n-placeholder="login.login" placeholder="<?= l10n_text('login.login') ?>" required autofocus><br>
+                <button class="btn btn-info btn-sm" style="width:100%; height:35px" type="submit" l10n="admin.del.btn"><?= l10n_text('admin.del.btn') ?></button>
 <?php
 }
 elseif ($_GET['action'] == "trunc") {
 ?>
-            <h4 l10n="admin.trunc.title"></h4>
-                <input class="form-control" type="text" name="trunc_login" value="" maxlength="32" l10n-placeholder="login.login" required autofocus></br>
-                <button class="btn btn-info btn-sm" style="width:100%; height:35px" type="submit" l10n="admin.trunc.btn"></button>
+            <h4 l10n="admin.trunc.title"><?= l10n_text('admin.trunc.title') ?></h4>
+                <input class="form-control" type="text" name="trunc_login" value="" maxlength="32" l10n-placeholder="login.login" placeholder="<?= l10n_text('login.login') ?>" required autofocus></br>
+                <button class="btn btn-info btn-sm" style="width:100%; height:35px" type="submit" l10n="admin.trunc.btn"><?= l10n_text('admin.trunc.btn') ?></button>
 <?php
 }
 ?>

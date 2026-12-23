@@ -3,17 +3,9 @@
 // --------------------------------------------------------------
 // Localization + page-level init (was: first inline <script>)
 // --------------------------------------------------------------
-const l10n_time  = HEAD_CONFIG.l10nTime || '';
-const l10n_saved = localStorage.getItem('l10n_time');
-
 $(document).ready(function () {
 
     localization = new Localization();
-    if (l10n_saved !== l10n_time) {
-        localization.clearCache();
-        localization.loadTranslations();
-        localStorage.setItem('l10n_time', l10n_time);
-    }
     fetch(`/translations?lang=${lang}`);
 
     const visitortimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;

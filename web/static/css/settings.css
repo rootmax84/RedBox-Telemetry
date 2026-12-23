@@ -101,10 +101,16 @@ html.settings-document body { min-width: 0; }
     min-width: 0;
     margin: 0;
 }
-.settings-page .settings-form-table label {
+/* Field captions are text, not activation targets. */
+.settings-page .settings-form-table .setting-label {
     display: block;
     margin-bottom: 0;
     font-weight: normal;
+}
+/* Bootstrap's .form-control rule otherwise overrides the native [hidden]
+   display rule. Hide only selects actually enhanced by Choices. */
+.settings-page .settings-form-table select[data-choice="active"][hidden] {
+    display: none;
 }
 .settings-page .settings-form-table .password-toggle__btn {
     /* Keep eye buttons fixed to their corresponding password field. */

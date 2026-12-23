@@ -1,6 +1,6 @@
 <div class="navbar navbar-default navbar-fixed-top navbar-inverse">
   <div class="fetch-data"></div>
-  <div class="new-session"><a href='/' l10n='sess.new'></a></div>
+  <div class="new-session"><a href='/' l10n='sess.new'><?= l10n_text('sess.new') ?></a></div>
   <?php if (!isset($_SESSION['admin']) && $limit > 0) {?>
     <div class="storage-usage-img"></div>
   <?php } if (!isset($_SESSION['admin']) && isset($session_id) && !empty($session_id)) { ?>

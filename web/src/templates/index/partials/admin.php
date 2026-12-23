@@ -1,16 +1,16 @@
 <div class="admin-card">
     <div>
-    <h4 style="text-align:center" l10n="admin.page.title"></h4>
+    <h4 style="text-align:center" l10n="admin.page.title"><?= l10n_text('admin.page.title') ?></h4>
 <hr>
 <div class="users-list">
 <table>
  <thead>
   <tr>
     <th></th>
-    <th l10n="admin.table.login"></th>
-    <th l10n="admin.table.sessions"></th>
-    <th l10n="admin.table.ll"></th>
-    <th l10n="admin.table.lu"></th>
+    <th l10n="admin.table.login"><?= l10n_text('admin.table.login') ?></th>
+    <th l10n="admin.table.sessions"><?= l10n_text('admin.table.sessions') ?></th>
+    <th l10n="admin.table.ll"><?= l10n_text('admin.table.ll') ?></th>
+    <th l10n="admin.table.lu"><?= l10n_text('admin.table.lu') ?></th>
     <th></th>
   </tr>
  </thead>

@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/helpers.php';
+require_once __DIR__ . '/localization.php';
 
 // Extract cache-busting timestamp for localStorage key
 preg_match('/\d+/', version_url('translations.php'), $l10n_match);
@@ -20,13 +21,16 @@ $head_theme_username = $is_public_share
 $head_host = htmlspecialchars($_SERVER['HTTP_HOST'] ?? '', ENT_QUOTES, 'UTF-8');
 ?>
 <!DOCTYPE html>
-<html data-theme="light"<?php if (!empty($settings_unified_page)) echo ' class="settings-document"'; ?>>
+<html lang="<?= escapeHtml($l10n_page_locale) ?>" data-theme="light"<?php if (!empty($settings_unified_page)) echo ' class="settings-document"'; ?>>
 <head>
 <meta charset="utf-8">
 <meta name="theme-color" content="#e6e6e6">
+<link rel="preload" href="/static/css/lato.woff2" as="font" type="font/woff2" crossorigin>
 <script>
 window.HEAD_CONFIG = <?php echo json_encode([
     'l10nTime'   => $l10n_time,
+    'l10nLocale' => $l10n_page_locale,
+    'l10nCatalog' => $l10n_page_catalog,
     'username'   => $head_username,
     'themeUsername' => $head_theme_username,
     'forceLightTheme' => !empty($head_force_light_theme),
@@ -34,11 +38,11 @@ window.HEAD_CONFIG = <?php echo json_encode([
     'torqueUser' => !$is_public_share && isset($_SESSION['torque_user']),
     'authPoll'   => !$is_public_share && !is_maintenance()
                     && isset($_SESSION['torque_user']),
-], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE); ?>;
 </script>
 <script src="<?php echo version_url('/static/js/theme.js'); ?>"></script>
 <script>
-document.documentElement.classList.add('choices-pending');
+document.documentElement.classList.add('choices-pending', 'l10n-pending');
 <?php if (!empty($session_id) && ($is_public_share || !isset($_SESSION['admin']))) { ?>
 document.documentElement.classList.add('session-initial-loading');
 <?php } ?>
@@ -64,6 +68,7 @@ document.documentElement.classList.add('session-initial-loading');
 <link rel="stylesheet" href="<?php echo escapeHtml(version_url('/static/css/bootstrap.min.css')); ?>">
 <link rel="stylesheet" href="<?php echo escapeHtml(version_url('/static/css/choices.min.css')); ?>">
 <link rel="stylesheet" href="<?php echo escapeHtml(version_url('/static/css/main.css')); ?>">
+<link rel="stylesheet" href="<?php echo escapeHtml(version_url('/static/css/localization.css')); ?>">
 <link rel="stylesheet" href="<?php echo escapeHtml(version_url('/static/css/remote.css')); ?>">
 <link rel="stylesheet" href="<?php echo escapeHtml(version_url('/static/css/Control.FullScreen.css')); ?>">
 <?php if (isset($_SESSION['admin']) && !$is_public_share) {?>

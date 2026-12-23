@@ -43,7 +43,7 @@ let markerUpd = null;
 let chartTooltip = () => {
     let previousPoint = null;
     $("#placeholder").bind("plothover plottouchmove", function (event, pos, item) {
-        if($("#map").length) markerUpd(item);
+        if ($("#map").length && typeof markerUpd === 'function') markerUpd(item);
     });
 };
 
@@ -543,7 +543,8 @@ function installChartHoverGuide(placeholder, chart) {
     };
 
     placeholder.on('plothover.chartHoverGuide plottouchmove.chartHoverGuide', onHover);
-    placeholder.on('mouseleave.chartHoverGuide touchend.chartHoverGuide touchcancel.chartHoverGuide', hide);
+    // Flot emits a null item on drag end/cancel; keep the guide for a single tap.
+    placeholder.on('touchcancel.chartHoverGuide', hide);
     chart.hooks.shutdown.push(() => {
         hide();
         placeholder.off('.chartHoverGuide');

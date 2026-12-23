@@ -71,6 +71,9 @@ function createChoices() {
             itemSelectText: null,
             shouldSort: false,
             searchEnabled: false,
+            // Keep the accessible name on the Choices wrapper without enabling
+            // native label click/activation on the original select.
+            labelId: select.getAttribute('aria-labelledby') || '',
             classNames: {
                 containerInner: ['choices__inner', 'choices__settings__text'],
             },
@@ -80,53 +83,26 @@ function createChoices() {
     if (typeof choicesReady === 'function') choicesReady();
 }
 
-(function () {
-  const SELECTOR = 'label[for="api_gps"]';
-  const LINK_HREF = '/api/stream';
+// Localize the GPS caption as a whole, keeping API as an inline link.
+function updateGpsApiCaption(translation) {
+    const caption = document.getElementById('setting-label-api_gps');
+    if (!caption || typeof translation !== 'string' || caption.textContent === translation) return;
 
-  let observer;
+    const api = /\bAPI\b/.exec(translation);
+    const link = caption.querySelector('a');
+    if (!api || !link) return;
 
-  function normalize() {
-    const label = document.querySelector(SELECTOR);
-    if (!label) return;
+    caption.replaceChildren(
+        document.createTextNode(translation.slice(0, api.index)),
+        link,
+        document.createTextNode(translation.slice(api.index + api[0].length))
+    );
+}
 
-    const links = label.querySelectorAll(`a[href="${LINK_HREF}"]`);
-    const clone = label.cloneNode(true);
-    clone.querySelectorAll('a').forEach(a => a.remove());
-    const bare = clone.textContent;
-
-    const hasBareApi = /(^|\s)API(\s|$)/.test(bare);
-    const isCorrect = links.length === 1 && !hasBareApi;
-    if (isCorrect) return;
-
-    const base = bare.replace(/\s*API\s*$/, '').replace(/\s+$/, '');
-
-    const frag = document.createDocumentFragment();
-    if (base) frag.append(document.createTextNode(base + ' '));
-
-    const a = document.createElement('a');
-    a.href = LINK_HREF;
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-    a.textContent = 'API';
-    frag.append(a);
-
-    observer?.disconnect();
-    label.replaceChildren(frag);
-    observer?.observe(label, { childList: true, subtree: true, characterData: true });
-  }
-
-  document.addEventListener('DOMContentLoaded', () => {
-    observer = new MutationObserver(normalize);
-    normalize();
-    const label = document.querySelector(SELECTOR);
-    if (label) {
-      observer.observe(label, { childList: true, subtree: true, characterData: true });
-    }
-  });
-})();
+document.addEventListener('l10n:loaded', event => updateGpsApiCaption(event.detail?.['api.gps']));
 
 $(document).ready(function () {
     $("#lang").val(lang ?? "en");
+    updateGpsApiCaption(localization?.translate('api.gps'));
     createChoices();
 });

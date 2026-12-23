@@ -40,7 +40,7 @@ include_once __DIR__ . '/src/head.php';
     <div class="navbar navbar-default navbar-fixed-top navbar-inverse">
         <div class="fetch-data"></div>
         <?php if (!isset($_SESSION['admin']) && $limit > 0) { ?>
-            <div class="new-session"><a href='/' l10n='sess.new'></a></div>
+            <div class="new-session"><a href='/' l10n='sess.new'><?= l10n_text('sess.new') ?></a></div>
             <div class="storage-usage-img"></div>
         <?php } ?>
         <div class="container">
@@ -67,56 +67,56 @@ include_once __DIR__ . '/src/head.php';
           <li role="none">
             <button class="menu-item" role="menuitem" tabindex="-1"  style="color:var(--theme-accent)">
               <span class="icon" id="search-img"></span>
-              <span l10n="search.find"></span>
+              <span l10n="search.find"><?= l10n_text('search.find') ?></span>
             </button>
           </li>
             <li role="none">
                 <button class="menu-item" role="menuitem" tabindex="-1" onclick="favoriteSessions()">
                     <span class="icon" id="fav-img"></span>
-                    <span l10n="fav.btn"></span>
+                    <span l10n="fav.btn"><?= l10n_text('fav.btn') ?></span>
                 </button>
             </li>
             <li role="none">
                 <button class="menu-item" role="menuitem" tabindex="-1" onclick="window.location.href='/sessions'">
                     <span class="icon" id="delMass-img"></span>
-                    <span l10n="func.multi.del"></span>
+                    <span l10n="func.multi.del"><?= l10n_text('func.multi.del') ?></span>
                 </button>
             </li>
             <li role="none">
                 <button class="menu-item" role="menuitem" tabindex="-1" onclick="pidEdit()">
                     <span class="icon" id="editPid-img"></span>
-                    <span l10n="func.pid"></span>
+                    <span l10n="func.pid"><?= l10n_text('func.pid') ?></span>
                 </button>
             </li>
             <li role="none">
                 <button class="menu-item" role="menuitem" tabindex="-1" onclick="showToken()">
                     <span class="icon" id="token-img"></span>
-                    <span l10n="func.token"></span>
+                    <span l10n="func.token"><?= l10n_text('func.token') ?></span>
                 </button>
             </li>
             <li role="none">
                 <button class="menu-item" role="menuitem" tabindex="-1" onclick="usersSettings()">
                     <span class="icon" id="settings-img"></span>
-                    <span l10n="func.settings"></span>
+                    <span l10n="func.settings"><?= l10n_text('func.settings') ?></span>
                 </button>
             </li>
             <li role="none">
                 <button class="menu-item" role="menuitem" tabindex="-1" onclick="remoteRa()">
                     <span class="icon" id="remote-ra-rbx-img"></span>
-                    <span l10n="func.remote"></span>
+                    <span l10n="func.remote"><?= l10n_text('func.remote') ?></span>
                 </button>
             </li>
 
             <li role="none">
                 <button class="menu-item" role="menuitem" tabindex="-1" onclick="showHints()">
                     <span class="icon" id="hint-img"></span>
-                    <span l10n="hint.button"></span>
+                    <span l10n="hint.button"><?= l10n_text('hint.button') ?></span>
                 </button>
             </li>
             <li role="none">
                 <button class="menu-item" role="menuitem" tabindex="-1" onclick="logout()">
                     <span class="icon" id="logout-img"></span>
-                    <span l10n="logout"></span>
+                    <span l10n="logout"><?= l10n_text('logout') ?></span>
                 </button>
             </li>
         </ul>
@@ -160,7 +160,7 @@ include_once __DIR__ . '/src/head.php';
                     </div>
 
                     <div class="search-field search-field--value">
-                        <input type="number" style="text-align:center" step="any" class="form-control" id="valueInput" name="value" l10n-placeholder="stream.val" required>
+                        <input type="number" style="text-align:center" step="any" class="form-control" id="valueInput" name="value" l10n-placeholder="stream.val" placeholder="<?= l10n_text('stream.val') ?>" required>
                     </div>
 
                     <div class="search-field search-field--submit">

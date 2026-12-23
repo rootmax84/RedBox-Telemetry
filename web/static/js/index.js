@@ -1232,7 +1232,10 @@ function readSessionFilters() {
 }
 
 function createSessionFilterChoice(selector) {
-    return new Choices(selector, { searchEnabled: false, itemSelectText: null, shouldSort: false });
+    const select = document.querySelector(selector);
+    const choice = new Choices(select, { searchEnabled: false, itemSelectText: null, shouldSort: false });
+    select._choices = choice;
+    return choice;
 }
 
 function restoreSessionFilters(filters) {

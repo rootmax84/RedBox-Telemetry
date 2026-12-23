@@ -677,6 +677,7 @@ Licensed under the MIT license.
         plot.getOptions = function () { return options; };
         plot.highlight = highlight;
         plot.unhighlight = unhighlight;
+        plot.clearHoverHighlight = clearHoverHighlight;
         plot.triggerRedrawOverlay = triggerRedrawOverlay;
         plot.pointOffset = function(point) {
             return {
@@ -1347,7 +1348,9 @@ Licensed under the MIT license.
             }
 
             if (options.grid.touchmove) {
+                eventHolder.bind("touchstart", onTouchStart);
                 eventHolder.bind("touchmove", onTouchMove);
+                eventHolder.bind("touchend touchcancel", onTouchEnd);
             }
 
             if (options.grid.clickable)
@@ -1367,7 +1370,9 @@ Licensed under the MIT license.
             eventHolder.unbind("mousemove", onMouseMove);
             eventHolder.unbind("mouseleave", onMouseLeave);
             eventHolder.unbind("click", onClick);
+            eventHolder.unbind("touchstart", onTouchStart);
             eventHolder.unbind("touchmove", onTouchMove);
+            eventHolder.unbind("touchend touchcancel", onTouchEnd);
 
             executeHooks(hooks.shutdown, [eventHolder]);
         }
@@ -3106,7 +3111,12 @@ Licensed under the MIT license.
         // interactive features
 
         var highlights = [],
-            redrawTimeout = null;
+            redrawTimeout = null,
+            touchGesture = false,
+            touchMoved = false,
+            touchMulti = false,
+            touchOrigin = null,
+            lastTouchTime = -Infinity;
 
         // returns the data item the mouse is over, or null if none is found
         function findNearbyItem(mouseX, mouseY, seriesFilter) {
@@ -3209,22 +3219,101 @@ Licensed under the MIT license.
             return null;
         }
 
+        function isCompatibilityMouseEvent(e) {
+            var capabilities = (e.originalEvent || e).sourceCapabilities;
+            // Real hardware mouse input still works immediately on hybrid devices.
+            if (capabilities && typeof capabilities.firesTouchEvents === "boolean")
+                return capabilities.firesTouchEvents;
+            return touchGesture || Date.now() - lastTouchTime < 700;
+        }
+
         function onMouseMove(e) {
-            if (options.grid.hoverable)
+            if (options.grid.hoverable && !isCompatibilityMouseEvent(e))
                 triggerClickHoverEvent("plothover", e,
                                        function (s) { return s["hoverable"] != false; });
         }
 
         function onMouseLeave(e) {
-            if (options.grid.hoverable)
+            if (options.grid.hoverable && !isCompatibilityMouseEvent(e))
                 triggerClickHoverEvent("plothover", e,
                                        function (s) { return false; });
         }
 
-        function onTouchMove(e) {
-            if (options.grid.touchmove)
+        // Hover highlights from mouse and touch are one transient selection.
+        // Leave explicit plot.highlight() and click highlights alone.
+        function clearHoverHighlight() {
+            var changed = false;
+            for (var i = highlights.length - 1; i >= 0; --i) {
+                if (highlights[i].auto === "plothover") {
+                    highlights.splice(i, 1);
+                    changed = true;
+                }
+            }
+            if (changed) triggerRedrawOverlay();
+            placeholder.trigger("plottouchmove", [{}, null]);
+        }
+
+        function onTouchStart(e) {
+            if (!options.grid.touchmove) return;
+            var touches = (e.originalEvent || e).touches;
+            if (!touchGesture || (touches && touches.length === 1)) {
+                touchGesture = true;
+                touchMoved = false;
+                touchMulti = false;
+                touchOrigin = touches && touches.length === 1
+                    ? { x: touches[0].pageX, y: touches[0].pageY } : null;
+            }
+            lastTouchTime = Date.now();
+
+            if (!touches || touches.length !== 1) {
+                // A two-finger gesture belongs to the range-selection plugin.
+                touchMulti = true;
+                clearHoverHighlight();
+                return;
+            }
+            if (!touchMulti)
                 triggerClickHoverEvent("plottouchmove", e,
-                                       function (s) { return true; });
+                                       function (s) { return s["hoverable"] != false; });
+        }
+
+        function onTouchMove(e) {
+            if (!options.grid.touchmove) return;
+            var touches = (e.originalEvent || e).touches;
+            if (!touchGesture) {
+                touchGesture = true;
+                touchMoved = true;
+                touchMulti = false;
+                touchOrigin = null;
+            }
+            lastTouchTime = Date.now();
+            if (touchMulti || !touches || touches.length !== 1) {
+                if (!touchMulti) clearHoverHighlight();
+                touchMulti = true;
+                return;
+            }
+            // Small finger jitter should still count as a tap.
+            if (touchOrigin && Math.hypot(touches[0].pageX - touchOrigin.x,
+                                        touches[0].pageY - touchOrigin.y) >= 6)
+                touchMoved = true;
+            triggerClickHoverEvent("plottouchmove", e,
+                                   function (s) { return s["hoverable"] != false; });
+        }
+
+        function onTouchEnd(e) {
+            lastTouchTime = Date.now();
+            var touches = (e.originalEvent || e).touches;
+            var cancelled = e.type === "touchcancel";
+            if (!cancelled && touches && touches.length) {
+                touchMulti = true;
+                clearHoverHighlight();
+                return;
+            }
+            // A tap keeps its current inspection; a swipe or cancelled gesture
+            // releases it. The next tap always replaces the preceding point.
+            if (touchMoved || touchMulti || cancelled)
+                clearHoverHighlight();
+            touchGesture = touchMoved = touchMulti = false;
+            touchOrigin = null;
         }
 
         function onClick(e) {
@@ -3235,23 +3324,11 @@ Licensed under the MIT license.
         // trigger click or hover event (they send the same parameters
         // so we share their code)
         function triggerClickHoverEvent(eventname, event, seriesFilter) {
-            let touch = null;
-            let posX = null;
-            let posY = null;
-
-            if(event.originalEvent.touches) {
-                touch = event.originalEvent.touches[0];
-            }
-
-            if (event && typeof event.pageX === 'number') {
-                posX = event.pageX;
-            } else if (touch && typeof touch.pageX === 'number') {
-                posX = touch.pageX;
-            } else {
-                return;
-            }
-
-            posY = event.pageY || touch.pageY;
+            var original = event.originalEvent || event;
+            var touch = original.touches && original.touches[0];
+            var posX = touch ? touch.pageX : event.pageX;
+            var posY = touch ? touch.pageY : event.pageY;
+            if (!Number.isFinite(posX) || !Number.isFinite(posY)) return;
 
             var offset = eventHolder.offset(),
                 canvasX = posX - offset.left - plotOffset.left,
@@ -3270,18 +3347,23 @@ Licensed under the MIT license.
             }
 
             if (options.grid.autoHighlight) {
-                // clear auto-highlights
-                for (var i = 0; i < highlights.length; ++i) {
+                // A touch and its compatibility mouse event must never create
+                // two independent hover markers. Iterate backwards when removing.
+                var autoEvent = eventname === "plottouchmove" ? "plothover" : eventname;
+                var changed = false;
+                for (var i = highlights.length - 1; i >= 0; --i) {
                     var h = highlights[i];
-                    if (h.auto == eventname &&
+                    if (h.auto === autoEvent &&
                         !(item && h.series == item.series &&
                           h.point[0] == item.datapoint[0] &&
-                          h.point[1] == item.datapoint[1]))
-                        unhighlight(h.series, h.point);
+                          h.point[1] == item.datapoint[1])) {
+                        highlights.splice(i, 1);
+                        changed = true;
+                    }
                 }
-
+                if (changed) triggerRedrawOverlay();
                 if (item)
-                    highlight(item.series, item.datapoint, eventname);
+                    highlight(item.series, item.datapoint, autoEvent);
             }
 
             placeholder.trigger(eventname, [ pos, item ]);

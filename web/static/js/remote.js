@@ -89,38 +89,9 @@ function createChoices() {
 }
 
 function initChoicesSystem() {
-    const MAX_WAIT_TIME = 10000;
-    let timeoutId;
-
-    function cleanup() {
-        if (timeoutId) clearTimeout(timeoutId);
-    }
-
-    function executeCreateChoices() {
-        cleanup();
-        createChoices();
-    }
-
-    if (localStorage.getItem(`${localization.cacheKey}-${localization.currentLang}`)) {
-        executeCreateChoices();
-        return;
-    }
-
-    timeoutId = setTimeout(() => { cleanup(); }, MAX_WAIT_TIME);
-
-    const originalSetItem = localStorage.setItem;
-    localStorage.setItem = function (key, value) {
-        originalSetItem.apply(this, arguments);
-        if (key === `${localization.cacheKey}-${localization.currentLang}`) {
-            executeCreateChoices();
-        }
-    };
-
-    window.addEventListener('storage', (e) => {
-        if (e.key === `${localization.cacheKey}-${localization.currentLang}` && e.newValue) {
-            executeCreateChoices();
-        }
-    });
+    // Translation data is now available from the server at first paint.
+    // Later locale changes refresh only the affected option labels.
+    createChoices();
 }
 
 /* =====================================================
