@@ -446,7 +446,11 @@ function convertToRealTime(processedTime) {
       const style = window.getComputedStyle?.(map);
       if (style?.display === 'none' || style?.visibility === 'hidden' ||
           style?.visibility === 'collapse') return null;
-      const rect = map.getBoundingClientRect();
+      return this.clipToViewport(map.getBoundingClientRect(), bounds);
+    }
+
+    static clipToViewport(rect, bounds) {
+      if (!rect) return null;
       const clipped = {
         left: Math.max(bounds.left, rect.left),
         top: Math.max(bounds.top, rect.top),
@@ -597,15 +601,34 @@ function convertToRealTime(processedTime) {
       };
       const point = MultiHighlightDeltaPlugin.clientPoint(position);
       const map = MultiHighlightDeltaPlugin.visibleMapBounds(bounds);
+      // For a side-by-side layout, stay on the chart's side of the map
+      // whenever the tooltip fits there. Only limit X: its Y must remain
+      // free to follow the cursor within the entire visible viewport. The
+      // plot itself is not a clipping rectangle (including on shared pages).
+      const chart = map && MultiHighlightDeltaPlugin.clipToViewport(
+        this.plot.getPlaceholder()[0]?.getBoundingClientRect?.(), bounds);
+      const chartSide = chart && (chart.right <= map.left ? 'left' :
+        chart.left >= map.right ? 'right' : null);
       const gap = 6;
       const minReadableWidth = 240;
       const natural = measure();
       let size = natural;
+      const fitOnChartSide = (measured, space) => {
+        if (!chartSide) return null;
+        const region = chartSide === 'left'
+          ? { ...bounds, right: map.left - space }
+          : { ...bounds, left: map.right + space };
+        if (measured.width > region.right - region.left ||
+            measured.height > region.bottom - region.top) return null;
+        return MultiHighlightDeltaPlugin.tooltipPlacement(point, region,
+          measured.width, measured.height, options.tooltipOffsetX, options.tooltipOffsetY);
+      };
       const fitOffMap = measured => map &&
-        (MultiHighlightDeltaPlugin.mapFreePlacement(point, bounds, map,
-          measured.width, measured.height, options.tooltipOffsetX, options.tooltipOffsetY, gap) ||
+        (fitOnChartSide(measured, gap) || fitOnChartSide(measured, 0) ||
          MultiHighlightDeltaPlugin.mapFreePlacement(point, bounds, map,
-          measured.width, measured.height, options.tooltipOffsetX, options.tooltipOffsetY, 0));
+           measured.width, measured.height, options.tooltipOffsetX, options.tooltipOffsetY, gap) ||
+         MultiHighlightDeltaPlugin.mapFreePlacement(point, bounds, map,
+           measured.width, measured.height, options.tooltipOffsetX, options.tooltipOffsetY, 0));
       let placement = fitOffMap(size);
 
       if (map && !placement) {
@@ -667,10 +690,11 @@ function convertToRealTime(processedTime) {
       // endpoints fit the *new* tooltip dimensions and visible viewport.
       const dx = firstRect.left - placement.left;
       const dy = firstRect.top - placement.top;
-      const withinBounds = firstRect.left >= bounds.left - 0.5 &&
-        firstRect.top >= bounds.top - 0.5 &&
-        firstRect.left + width <= bounds.right + 0.5 &&
-        firstRect.top + height <= bounds.bottom + 0.5;
+      const inside = (rect, region) => rect.left >= region.left - 0.5 &&
+        rect.top >= region.top - 0.5 &&
+        rect.left + width <= region.right + 0.5 &&
+        rect.top + height <= region.bottom + 0.5;
+      const withinBounds = inside(firstRect, bounds);
       // Even map-free start/end positions can cross the map mid-animation.
       // Skip that flip when the swept bounding rectangle intersects the map.
       const swept = { left: Math.min(firstRect.left, placement.left),
