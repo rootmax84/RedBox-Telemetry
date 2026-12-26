@@ -183,15 +183,16 @@ function convertToRealTime(processedTime) {
           box-sizing: border-box;
           min-width: 0;
           overscroll-behavior: contain;
-          --flot-map-overlap-bg: rgba(255, 255, 255, .8);
+          --flot-tooltip-bg: rgba(255, 255, 255, .8);
         }
         :root[data-theme="dark"] #flotMultihighlightTip {
-          --flot-map-overlap-bg: rgba(30, 32, 33, .8);
+          --flot-tooltip-bg: rgba(30, 32, 33, .8);
         }
-        /* Only the panel background becomes translucent, not the text. */
-        #flotMultihighlightTip.flot-map-overlap {
-          background: var(--flot-map-overlap-bg) !important;
+        /* Keep the panel background translucent at all times, not its text. */
+        #flotMultihighlightTip {
+          background: var(--flot-tooltip-bg) !important;
           background: color-mix(in srgb, var(--theme-surface) 80%, transparent) !important;
+          backdrop-filter: blur(1px);
         }
         #flotMultihighlightTip .flot-tooltip-table {
           margin: 0 !important;
@@ -668,7 +669,6 @@ function convertToRealTime(processedTime) {
               options.tooltipOffsetX, options.tooltipOffsetY);
       }
       const overlapsMap = MultiHighlightDeltaPlugin.overlapArea(placement, width, height, map) > 0;
-      $tooltip.toggleClass('flot-map-overlap', overlapsMap);
 
       // Oversized tables can be scrolled on touch devices after a tap, while
       // ordinary tooltips never intercept mouse or touch tracking.
@@ -728,7 +728,7 @@ function convertToRealTime(processedTime) {
       }
       this._pendingData = null;
 
-      $('#flotMultihighlightTip').hide().removeClass('flot-map-overlap').css({
+      $('#flotMultihighlightTip').hide().css({
         top: 'auto',
         left: 'auto',
         right: 'auto',
