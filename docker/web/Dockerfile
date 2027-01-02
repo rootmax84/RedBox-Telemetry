@@ -1,4 +1,4 @@
-FROM shinsenter/php:8.5-fpm-nginx
+FROM shinsenter/php:8.6-fpm-nginx
 
 # Prepare
 RUN phpaddmod mysqli redis

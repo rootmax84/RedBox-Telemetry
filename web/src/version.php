@@ -1,2 +1,2 @@
 <?php
-define('RATEL_VERSION', '26.6.3');
+define('RATEL_VERSION', '27.0.0');
